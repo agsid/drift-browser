@@ -50,6 +50,9 @@ const WS_COLORS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06b
 
 // ---------------------------------------------------------------- state
 let win = null;
+// Set once the window starts closing: from then on, tabs going away is shutdown, not the
+// user closing them, so nothing is removed from the saved session.
+let quitting = false;
 let ui = null;
 const tabs = new Map();          // id -> tab
 const wcToTab = new Map();       // webContents id -> tab
@@ -472,6 +475,7 @@ function activate(id) {
 }
 
 function closeTab(id) {
+  if (quitting || !win || win.isDestroyed()) return;
   const t = tabs.get(id);
   if (!t) return;
   if (t.url && t.url !== NEWTAB) closedTabs.push({ url: t.url, wsId: t.wsId, pinned: t.pinned });
@@ -479,11 +483,12 @@ function closeTab(id) {
   order.splice(idx, 1);
   tabs.delete(id);
   closeConsole(t);
-  if (t.view) {
-    wcToTab.delete(t.view.webContents.id);
-    win.contentView.removeChildView(t.view);
-    extensions?.removeTab(t.view.webContents);
-    t.view.webContents.close();
+  const wc = t.view?.webContents;
+  if (t.view) win.contentView.removeChildView(t.view);
+  if (wc && !wc.isDestroyed()) {
+    wcToTab.delete(wc.id);
+    extensions?.removeTab(wc);
+    wc.close();
   }
   if (activeId === id) {
     const candidates = order.filter((i) => { const o = tabs.get(i); return !o.pinned && o.wsId === activeWs; });
@@ -623,11 +628,13 @@ function snapshot() {
 }
 
 let saveTimer = null;
+let stateWritten = false; // the final save on close; later saves would only lose tabs
 function save() {
-  if (saveTimer) return;
+  if (saveTimer || quitting) return;
   saveTimer = setTimeout(() => { saveTimer = null; writeState(); }, 1000);
 }
 function writeState() {
+  if (stateWritten) return;
   try {
     const data = {
       workspaces, activeWs, activeIndex: order.indexOf(activeId),
@@ -1564,7 +1571,7 @@ function createWindow() {
   win.on('maximize', layout);
   win.on('unmaximize', layout);
   win.on('leave-full-screen', () => { htmlFullscreen = false; layout(); });
-  win.on('close', writeState);
+  win.on('close', () => { writeState(); quitting = true; stateWritten = true; });
   win.on('closed', () => { win = null; app.quit(); });
 
   restoreState();
@@ -1609,7 +1616,7 @@ if (!app.requestSingleInstanceLock()) {
         return [t.view.webContents, win];
       },
       selectTab: (wc) => { const t = wcToTab.get(wc.id); if (t) activate(t.id); },
-      removeTab: (wc) => { const t = wcToTab.get(wc.id); if (t) closeTab(t.id); },
+      removeTab: (wc) => { if (quitting || wc.isDestroyed()) return; const t = wcToTab.get(wc.id); if (t) closeTab(t.id); },
       createWindow: async (details) => {
         const url = Array.isArray(details.url) ? details.url[0] : details.url;
         createTab({ url: url || NEWTAB });
