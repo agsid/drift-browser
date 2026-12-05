@@ -37,6 +37,39 @@ try {
     forceDarkActive = true;
   }
 } catch { /* first run */ }
+
+// ---- startup log + graphics fallback -----------------------------------------
+// drift.log in the profile folder (%APPDATA%\Drift on Windows) records startup info and
+// errors, so a problem on someone else's computer can be diagnosed from the file.
+const LOG_FILE = path.join(USER, 'drift.log');
+function dlog(...parts) {
+  const line = `${new Date().toISOString()} ${parts.map((p) => (p instanceof Error ? p.stack : typeof p === 'string' ? p : JSON.stringify(p))).join(' ')}\n`;
+  try {
+    fs.mkdirSync(USER, { recursive: true });
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 512 * 1024) fs.renameSync(LOG_FILE, `${LOG_FILE}.old`);
+    fs.appendFileSync(LOG_FILE, line);
+  } catch { /* logging must never break the app */ }
+}
+process.on('uncaughtException', (e) => { dlog('[main] uncaught', e); });
+process.on('unhandledRejection', (e) => { dlog('[main] unhandled rejection', e instanceof Error ? e : String(e)); });
+
+// Some graphics drivers (mostly on Windows) leave Chromium's GPU compositor drawing a
+// black window. When the GPU process fails, Drift remembers it and restarts with
+// hardware acceleration off. Run with --disable-gpu (or delete the file) to control it.
+const NO_GPU_FLAG = path.join(USER, 'gpu-disabled');
+const noGpu = fs.existsSync(NO_GPU_FLAG) || process.argv.includes('--disable-gpu');
+if (noGpu) app.disableHardwareAcceleration();
+app.on('child-process-gone', (_e, d) => {
+  dlog('[main] child process gone', { type: d.type, reason: d.reason, exitCode: d.exitCode });
+  if (d.type === 'GPU' && !noGpu && d.reason !== 'clean-exit') {
+    try { fs.writeFileSync(NO_GPU_FLAG, `GPU process ${d.reason} (exit ${d.exitCode}) on ${new Date().toISOString()}\n`); } catch { /* ignore */ }
+    dlog('[main] turning hardware acceleration off and restarting');
+    app.relaunch();
+    app.exit(0);
+  }
+});
+dlog('[main] start', { version: app.getVersion(), electron: process.versions.electron, platform: process.platform, release: require('os').release(), arch: process.arch, packaged: app.isPackaged, noGpu });
+
 const NEWTAB = 'drift://newtab/';
 const SIDEBAR_COMPACT = 64;
 
@@ -882,7 +915,8 @@ function placeIsland() {
   if (!island || !win) return;
   const show = islandSize.w > 0 && !htmlFullscreen;
   if (show) {
-    const r = contentRect || win.getContentBounds();
+    const [cw, ch] = win.getContentSize(); // content coordinates (getContentBounds is screen position on Windows)
+    const r = contentRect || { x: 0, y: 0, width: cw, height: ch };
     const w = Math.min(islandSize.w, r.width);
     island.setBounds({ x: Math.round(r.x + (r.width - w) / 2), y: r.y, width: w, height: islandSize.h });
   }
@@ -1565,6 +1599,16 @@ function createWindow() {
   ui.setBackgroundColor('#141318');
   win.contentView.addChildView(ui);
   ui.webContents.loadFile(page('index.html'));
+  ui.webContents.on('did-fail-load', (_e, code, desc, url) => dlog('[ui] load failed', { code, desc, url }));
+  ui.webContents.on('preload-error', (_e, file, err) => dlog('[ui] preload error', file, err));
+  ui.webContents.on('console-message', (e) => { if (e.level === 'error') dlog('[ui] console', e.message, `${e.sourceId}:${e.lineNumber}`); });
+  ui.webContents.on('render-process-gone', (_e, d) => {
+    dlog('[ui] renderer gone', d);
+    if (d.reason !== 'clean-exit' && win && !win.isDestroyed()) ui.webContents.reload();
+  });
+  ui.webContents.once('did-finish-load', async () => {
+    dlog('[ui] loaded', { gpu: app.getGPUFeatureStatus(), bounds: ui.getBounds(), window: win.getContentSize() });
+  });
   ui.webContents.on('before-input-event', (e, input) => { if (handleKey(input)) e.preventDefault(); });
   win.on('resize', () => { layout(); if (paletteOpen()) { const { width, height } = win.getContentBounds(); palette.setBounds({ x: 0, y: 0, width, height }); } });
   win.on('blur', () => setOverlay(false));
