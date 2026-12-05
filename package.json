@@ -1,0 +1,65 @@
+{
+  "name": "drift-browser",
+  "version": "1.0.0",
+  "description": "Zen-style privacy browser with built-in ad and tracker blocking",
+  "main": "src/main/main.js",
+  "scripts": {
+    "build:ui": "esbuild src/renderer/island/island.jsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=src/renderer/island/island.bundle.js",
+    "prestart": "npm run build:ui",
+    "start": "electron .",
+    "dist:linux": "npm run build:ui && electron-builder --linux dir",
+    "dist:win": "npm run build:ui && electron-builder --win nsis zip --x64",
+    "install:linux": "npm run dist:linux && sh build/install-linux.sh"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@ghostery/adblocker": "^2.20.3",
+    "electron-chrome-extensions": "^4.10.0",
+    "electron-chrome-web-store": "^0.13.0",
+    "tldts": "^7.6.4"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "productName": "Drift",
+  "author": "Sid Ag",
+  "license": "MIT",
+  "build": {
+    "appId": "org.drift.browser",
+    "productName": "Drift",
+    "files": [
+      "src/**/*",
+      "!src/renderer/island/*.jsx",
+      "!src/renderer/island/island.css",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Network",
+      "executableName": "drift"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Drift",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
+  }
+}

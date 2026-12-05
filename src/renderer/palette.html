@@ -1,0 +1,239 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <style>
+    :root {
+      --accent: #8b7cf6; --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.55); --line: rgba(255,255,255,.09);
+      --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    body { font: 14px/1.35 "Inter", system-ui, sans-serif; color: var(--fg); user-select: none; }
+    #dim { position: fixed; inset: 0; background: rgba(8, 8, 12, .38); opacity: 0; transition: opacity .2s; }
+    #shot { position: fixed; background-size: cover; filter: blur(16px) brightness(.72) saturate(1.2); transform: scale(1.01); opacity: 0; transition: opacity .2s; overflow: hidden; }
+    body.on #dim, body.on #shot { opacity: 1; }
+    #box {
+      position: fixed; left: 50%; top: 18%; width: min(640px, 86vw); transform: translateX(-50%) scale(.9); opacity: 0;
+      background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--line); border-radius: 18px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03) inset;
+      overflow: hidden;
+    }
+    body.on #box { animation: boxin .55s var(--spring) forwards; }
+    body.closing #box { animation: boxout .14s ease-in forwards; }
+    @keyframes boxin { from { transform: translateX(-50%) translateY(-14px) scale(.9); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+    @keyframes boxout { from { transform: translateX(-50%) scale(1); opacity: 1; } to { transform: translateX(-50%) scale(.95); opacity: 0; } }
+    .inrow { display: flex; align-items: center; gap: 12px; padding: 0 18px; height: 60px; border-bottom: 1px solid var(--line); }
+    .inrow svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; flex: none; }
+    #q { flex: 1; background: none; border: 0; outline: 0; color: var(--fg); font: inherit; font-size: 18px; user-select: text; }
+    #q::placeholder { color: var(--muted); }
+    #q::selection { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+    kbd { font: 11px ui-monospace, monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; }
+    #results { max-height: 56vh; overflow-y: auto; padding: 8px; scrollbar-width: none; }
+    .sec { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); padding: 8px 10px 6px; }
+    .r { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-radius: 11px; cursor: pointer; transition: transform .4s var(--spring), background .12s; }
+    .r.sel { background: color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,.05)); transform: translateX(4px); }
+    .r .ic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: rgba(255,255,255,.07); flex: none; font-size: 13px; }
+    .r .ic img { width: 16px; height: 16px; }
+    .r .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .r .t small { color: var(--muted); margin-left: 8px; font-size: 12px; }
+    .r .hint { font-size: 12px; color: var(--muted); opacity: 0; transition: opacity .12s; }
+    .r.sel .hint { opacity: 1; }
+    .r.in { animation: rin .45s var(--spring) backwards; }
+    @keyframes rin { from { opacity: 0; transform: translateY(6px); } }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 6px 10px; }
+    .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px; border-radius: 14px; cursor: pointer; transition: transform .45s var(--spring), background .12s; animation: tin .5s var(--spring) backwards; }
+    .tile:hover, .tile.sel { background: rgba(255,255,255,.08); transform: translateY(-3px) scale(1.04); }
+    .tile .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.08); font-weight: 700; }
+    .tile .ic img { width: 22px; height: 22px; }
+    .tile span { font-size: 12px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @keyframes tin { from { opacity: 0; transform: scale(.7); } }
+    .foot { display: flex; gap: 14px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div id="dim"></div>
+  <div id="shot"></div>
+  <div id="box">
+    <div class="inrow">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" autocomplete="off" spellcheck="false" placeholder="Search or enter address">
+      <kbd>esc</kbd>
+    </div>
+    <div id="results"></div>
+    <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>Tab</kbd> fill in</span><span><kbd>Shift ↵</kbd> blank new tab</span></div>
+  </div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const q = $('#q');
+    let items = [];   // selectable results, in order
+    let sel = 0;
+    let ctx = null;
+    let seq = 0;
+
+    const letter = (u, t) => { try { return new URL(u).hostname.replace(/^www\./, '')[0].toUpperCase(); } catch { return (t || '•')[0]; } };
+    function icon(r) {
+      const d = document.createElement('div');
+      d.className = 'ic';
+      if (r.favicon) { const i = document.createElement('img'); i.src = r.favicon; i.onerror = () => { i.remove(); d.textContent = letter(r.url, r.title); }; d.append(i); }
+      else if (r.type === 'search' || r.type === 'suggest') d.textContent = '🔍';
+      else if (r.type === 'tab') d.textContent = '◫';
+      else d.textContent = letter(r.url || r.value, r.title);
+      return d;
+    }
+    const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+    function draw(list, suggestions = []) {
+      const box = $('#results');
+      box.replaceChildren();
+      items = [];
+      const add = (r, i) => {
+        const n = document.createElement('div');
+        n.className = 'r in';
+        n.style.animationDelay = `${i * 16}ms`;
+        const t = document.createElement('div');
+        t.className = 't';
+        t.textContent = r.title || r.value;
+        if (r.url && r.type !== 'search') { const s = document.createElement('small'); s.textContent = hostOf(r.url); t.append(s); }
+        const h = document.createElement('div');
+        h.className = 'hint';
+        h.textContent = r.hint || '';
+        n.append(icon(r), t, h);
+        const idx = items.length;
+        n.onmouseenter = () => select(idx);
+        n.onclick = () => choose(idx);
+        items.push({ r, n });
+        box.append(n);
+      };
+      const head = (label) => { const d = document.createElement('div'); d.className = 'sec'; d.textContent = label; box.append(d); };
+      list.slice(0, 2).forEach(add);
+      if (suggestions.length) {
+        head('Suggestions');
+        suggestions.forEach((s, i) => add({ type: 'search', value: s, title: s, hint: 'Search' }, i + 2));
+      }
+      const rest = list.slice(2);
+      if (rest.length) { head('Tabs & history'); rest.forEach((r, i) => add(r, i + 4)); }
+      select(0);
+    }
+
+    function drawHome() {
+      const box = $('#results');
+      box.replaceChildren();
+      items = [];
+      if (ctx.top.length) {
+        const head = document.createElement('div'); head.className = 'sec'; head.textContent = 'Top sites'; box.append(head);
+        const grid = document.createElement('div'); grid.className = 'grid';
+        ctx.top.forEach((r, i) => {
+          const t = document.createElement('div');
+          t.className = 'tile';
+          t.style.animationDelay = `${i * 25}ms`;
+          const ic = icon({ ...r, type: 'url' });
+          const s = document.createElement('span'); s.textContent = r.title;
+          t.append(ic, s);
+          const idx = items.length;
+          t.onmouseenter = () => select(idx);
+          t.onclick = () => choose(idx);
+          items.push({ r: { type: 'url', value: r.url }, n: t });
+          grid.append(t);
+        });
+        box.append(grid);
+      }
+      if (ctx.recent.length) {
+        const head = document.createElement('div'); head.className = 'sec'; head.textContent = 'Recent'; box.append(head);
+        ctx.recent.forEach((r, i) => {
+          const n = document.createElement('div'); n.className = 'r in'; n.style.animationDelay = `${(i + 4) * 20}ms`;
+          const t = document.createElement('div'); t.className = 't'; t.textContent = r.title || r.url;
+          const s = document.createElement('small'); s.textContent = hostOf(r.url); t.append(s);
+          const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Open';
+          n.append(icon({ ...r, type: 'url' }), t, h);
+          const idx = items.length;
+          n.onmouseenter = () => select(idx);
+          n.onclick = () => choose(idx);
+          items.push({ r: { type: 'url', value: r.url }, n });
+          box.append(n);
+        });
+      }
+      if (!items.length) {
+        const d = document.createElement('div'); d.className = 'sec'; d.style.textTransform = 'none'; d.style.padding = '18px 12px';
+        d.textContent = 'Start typing to search or enter an address. Sites you visit will show up here.';
+        box.append(d);
+      }
+      sel = -1;
+    }
+
+    function select(i) {
+      if (!items.length) return;
+      sel = (i + items.length) % items.length;
+      items.forEach((x, j) => x.n.classList.toggle('sel', j === sel));
+      items[sel].n.scrollIntoView({ block: 'nearest' });
+    }
+    function choose(i) {
+      const it = items[i];
+      if (!it) return;
+      close(() => window.palette.go(it.r));
+    }
+    function close(after) {
+      document.body.classList.add('closing');
+      setTimeout(() => {
+        document.body.classList.remove('on', 'closing');
+        if (after) after(); else window.palette.close();
+      }, 120);
+    }
+
+    async function update() {
+      const v = q.value;
+      const my = ++seq;
+      if (!v.trim()) { drawHome(); return; }
+      const list = await window.palette.query(v);
+      if (my !== seq) return;
+      draw(list);
+      const sugg = await window.palette.suggest(v);
+      if (my !== seq || !sugg.length) return;
+      draw(list, sugg.filter((s) => s.toLowerCase() !== v.toLowerCase().trim()).slice(0, 4));
+    }
+
+    let t = null;
+    q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(update, 60); });
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); select(sel + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); select(sel - 1); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (e.shiftKey || (!q.value.trim() && sel < 0)) close(() => window.palette.go({ type: 'newtab' }));
+        else if (sel >= 0) choose(sel);
+        else close(() => window.palette.go({ type: 'search', value: q.value }));
+      } else if (e.key === 'Tab' && sel >= 0) {
+        e.preventDefault();
+        const r = items[sel].r;
+        q.value = r.type === 'tab' ? (r.title || '') : (r.url || r.value);
+        update();
+      }
+    });
+    $('#dim').addEventListener('mousedown', () => close());
+    $('#shot').addEventListener('mousedown', () => close());
+
+    window.palette.onOpen((d) => {
+      ctx = d;
+      document.documentElement.style.setProperty('--accent', d.accent || '#8b7cf6');
+      document.documentElement.style.setProperty('--bg', d.bg || '#141318');
+      const shot = $('#shot');
+      if (d.shot && d.rect) {
+        Object.assign(shot.style, {
+          display: 'block', left: `${d.rect.x}px`, top: `${d.rect.y}px`, width: `${d.rect.width}px`, height: `${d.rect.height}px`,
+          backgroundImage: `url(${d.shot})`, borderRadius: `${d.radius}px`,
+        });
+      } else shot.style.display = 'none';
+      q.placeholder = `Search ${d.search} or enter address`;
+      q.value = '';
+      drawHome();
+      document.body.classList.remove('closing');
+      void document.body.offsetWidth;
+      document.body.classList.add('on');
+      q.focus();
+    });
+  </script>
+</body>
+</html>

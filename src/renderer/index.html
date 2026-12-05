@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: crx:; style-src 'self' 'unsafe-inline'">
+  <title>Drift</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="topbar">
+      <div class="winctl">
+        <button data-win="close" class="dot red" title="Close"></button>
+        <button data-win="min" class="dot yellow" title="Minimize"></button>
+        <button data-win="max" class="dot green" title="Maximize"></button>
+      </div>
+      <browser-action-list id="extActions" alignment="bottom left"></browser-action-list>
+      <div class="nav">
+        <button id="back" class="icon" title="Back (Alt+←)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button id="fwd" class="icon" title="Forward (Alt+→)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button id="reload" class="icon" title="Reload (Ctrl+R)">
+          <svg class="i-reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>
+          <svg class="i-stop" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- pinned apps -->
+    <div id="essentials" class="essentials"></div>
+
+    <div class="urlwrap">
+      <button id="shield" class="shield" title="Shields (Ctrl+Shift+S toggles for this site)">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/></svg>
+        <span id="shieldCount"></span>
+      </button>
+      <input id="url" spellcheck="false" autocomplete="off" placeholder="Search or enter address">
+      <span id="devBadge" class="devbadge" hidden></span>
+      <div id="loadbar"></div>
+    </div>
+
+    <section id="shieldPanel" class="panel" hidden>
+      <div class="sp-head">
+        <div class="sp-site"><b id="spHost">—</b><small id="spState"></small></div>
+        <label class="switch"><input type="checkbox" id="spToggle"><span></span></label>
+      </div>
+      <div class="sp-stats">
+        <div><b id="spPage">0</b><small>blocked here</small></div>
+        <div><b id="spTotal">0</b><small>blocked total</small></div>
+      </div>
+      <ul class="sp-list">
+        <li>Ads &amp; trackers blocked</li>
+        <li>Cookie banners hidden</li>
+        <li>Third-party cookies blocked</li>
+        <li>Tracking params stripped</li>
+        <li>Global Privacy Control on</li>
+      </ul>
+      <label class="sp-row">Search <select id="spSearch"></select></label>
+      <div class="sp-row">
+        <small id="spLists">Filter lists loading…</small>
+        <button id="spUpdate" class="ghost">Update</button>
+      </div>
+    </section>
+
+    <section id="themePanel" class="panel" hidden>
+      <div class="tp-title">Accent <small>this workspace</small></div>
+      <div class="swatches" id="accentSwatches"></div>
+      <div class="tp-title">Background</div>
+      <div class="swatches" id="bgSwatches"></div>
+      <label class="sp-row">Dark mode for websites
+        <span class="switch"><input type="checkbox" id="tpDark"><span></span></span>
+      </label>
+      <button id="tpAll" class="ghost wide">All settings…</button>
+    </section>
+
+    <div id="findbar" class="panel" hidden>
+      <input id="findInput" placeholder="Find in page" spellcheck="false">
+      <span id="findCount"></span>
+      <button id="findPrev" class="icon sm" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button id="findNext" class="icon sm" title="Next"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button id="findClose" class="icon sm" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <div id="views">
+      <div class="view on" data-view="tabs">
+        <div class="wshead">
+          <button id="wsIcon" class="wsicon" title="Change icon"></button>
+          <span id="wsTitle" title="Double-click to rename"></span>
+        </div>
+        <div id="emojiPanel" class="panel" hidden>
+          <input id="emojiInput" class="search" placeholder="Type or paste any emoji" spellcheck="false">
+          <div id="emojiGrid" class="emoji-grid"></div>
+        </div>
+        <div class="divider"></div>
+        <button id="newtab" class="newtab" title="New tab (Ctrl+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New Tab</span></button>
+        <div id="tabs" class="tabs"></div>
+      </div>
+
+      <div class="view" data-view="media">
+        <div class="vhead"><b>Media</b></div>
+        <div id="mediaList" class="list"></div>
+      </div>
+
+      <div class="view" data-view="downloads">
+        <div class="vhead"><b>Downloads</b><button id="dlClear" class="ghost">Clear</button></div>
+        <div id="dlList" class="list"></div>
+      </div>
+
+      <div class="view" data-view="history">
+        <div class="vhead"><b>History</b><button id="histClear" class="ghost">Clear all</button></div>
+        <input id="histSearch" class="search" placeholder="Search history" spellcheck="false">
+        <div id="histList" class="list"></div>
+      </div>
+    </div>
+
+    <nav id="switcher" class="switcher">
+      <span class="pill"></span>
+      <button data-go="tabs" title="Tabs"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></svg></button>
+      <button data-go="media" title="Media"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><i class="badge" id="mediaBadge"></i></button>
+      <button data-go="downloads" title="Downloads"><svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5l5 5 5-5M5 20h14"/></svg><i class="badge" id="dlBadge"></i></button>
+      <button data-go="history" title="History"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+    </nav>
+
+    <footer class="bottombar">
+      <button id="settingsBtn" class="icon" title="Settings (Ctrl+,)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+      <div id="wslist" class="wslist"></div>
+      <button id="themeBtn" class="icon" title="Colors"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg></button>
+      <button id="addWs" class="icon" title="New workspace"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </footer>
+  </aside>
+  <script src="app.js"></script>
+</body>
+</html>

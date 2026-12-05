@@ -1,0 +1,509 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Settings</title>
+  <style>
+    :root { --accent: #8b7cf6; --bg: #141318; --fg: #ecebf2; --muted: rgba(236,235,242,.55); --card: rgba(255,255,255,.045); --line: rgba(255,255,255,.08); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font: 14px/1.45 "Inter", system-ui, sans-serif; color: var(--fg);
+      background: radial-gradient(900px 500px at 80% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), var(--bg);
+      display: flex; overflow: hidden;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    nav { width: 230px; flex: none; padding: 36px 14px; border-right: 1px solid var(--line); }
+    nav h1 { font-size: 20px; font-weight: 650; margin: 0 10px 22px; letter-spacing: -.3px; }
+    nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); text-decoration: none; margin-bottom: 2px; }
+    nav a:hover { background: var(--card); color: var(--fg); }
+    nav a.on { background: rgba(255,255,255,.1); color: var(--fg); }
+    nav a span { width: 18px; text-align: center; }
+    main { flex: 1; overflow-y: auto; padding: 36px 48px 80px; scroll-behavior: smooth; }
+    .wrap { max-width: 720px; }
+    section { margin-bottom: 40px; scroll-margin-top: 30px; }
+    h2 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -.3px; }
+    .sub { color: var(--muted); margin: 0 0 16px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 18px; min-height: 58px; }
+    .row + .row { border-top: 1px solid var(--line); }
+    .row .label b { display: block; font-weight: 550; }
+    .row .label small { color: var(--muted); font-size: 12.5px; }
+    .row.col { flex-direction: column; align-items: stretch; gap: 12px; }
+
+    /* toggle */
+    .switch { position: relative; width: 40px; height: 22px; flex: none; }
+    .switch input { display: none; }
+    .switch span { position: absolute; inset: 0; border-radius: 22px; background: rgba(255,255,255,.18); transition: background .15s; cursor: pointer; }
+    .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .switch input:checked + span { background: var(--accent); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+
+    /* segmented */
+    .seg { display: inline-flex; background: rgba(0,0,0,.3); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
+    .seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 13px; }
+    .seg button.on { background: rgba(255,255,255,.14); color: var(--fg); }
+
+    /* slider */
+    .slider { display: flex; align-items: center; gap: 12px; flex: none; }
+    .slider output { width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+    input[type=range] { width: 200px; accent-color: var(--accent); }
+
+    select { background: rgba(0,0,0,.3); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13px; outline: 0; }
+    select option { background: #222; }
+    .btn { border: 1px solid var(--line); background: rgba(255,255,255,.07); padding: 7px 14px; border-radius: 9px; font-size: 13px; white-space: nowrap; }
+    .btn:hover { background: rgba(255,255,255,.12); }
+    .btn.danger { color: #ff8a80; }
+    .btn.accent { background: var(--accent); border-color: transparent; color: #fff; }
+
+    /* swatches */
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sw { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); position: relative; padding: 0; }
+    .sw:hover { transform: scale(1.08); }
+    .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+    .sw.custom { background: conic-gradient(#f66, #fc4, #6d6, #4cf, #86f, #f6c, #f66); overflow: hidden; display: inline-block; cursor: pointer; }
+    .sw.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+
+    /* layout preview */
+    .preview { display: flex; gap: 6px; height: 120px; padding: 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); transition: all .2s; }
+    .preview.right { flex-direction: row-reverse; }
+    .pv-side { display: flex; flex-direction: column; gap: 5px; padding: 4px; transition: width .2s; }
+    .pv-side i { display: block; height: 10px; border-radius: 4px; background: rgba(255,255,255,.12); }
+    .pv-side i.a { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+    .pv-page { flex: 1; background: #e9e8ee; transition: all .2s; }
+
+    /* workspaces */
+    .ws { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+    .ws + .ws { border-top: 1px solid var(--line); }
+    .ws .ico { width: 38px; height: 38px; border-radius: 10px; border: 1px solid transparent; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--fg); font-size: 18px; text-align: center; padding: 0; outline: 0; cursor: text; }
+    .ws .ico:focus { border-color: var(--c); }
+    .ws input[type=text] { flex: 1; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; color: var(--fg); font: inherit; outline: 0; }
+    .ws input[type=text]:hover { border-color: var(--line); }
+    .ws input[type=text]:focus { border-color: var(--accent); background: rgba(0,0,0,.25); }
+    .ws .sw { width: 22px; height: 22px; }
+    .ws .tag { font-size: 11px; color: var(--muted); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 20px; background: rgba(255,255,255,.07); font-size: 12.5px; }
+    .chip button { border: 0; background: none; color: var(--muted); padding: 0 4px; }
+    .empty { color: var(--muted); font-size: 13px; }
+    kbd { font: 12px ui-monospace, monospace; background: rgba(255,255,255,.09); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; }
+    .keys { display: grid; grid-template-columns: 1fr auto; gap: 0; }
+    .keys div { padding: 10px 18px; border-top: 1px solid var(--line); }
+    .keys div:nth-child(-n+2) { border-top: 0; }
+    .keys div:nth-child(even) { text-align: right; }
+    .stat { font-size: 28px; font-weight: 650; color: #f6a35b; font-variant-numeric: tabular-nums; }
+    .note { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <h1>Settings</h1>
+    <a href="#look" class="on"><span>🎨</span>Look &amp; Feel</a>
+    <a href="#sidebar"><span>▤</span>Sidebar</a>
+    <a href="#tabs"><span>◫</span>Tabs</a>
+    <a href="#workspaces"><span>✦</span>Workspaces</a>
+    <a href="#extensions"><span>🧩</span>Extensions</a>
+    <a href="#performance"><span>⚡</span>Performance</a>
+    <a href="#privacy"><span>🛡️</span>Privacy &amp; Shields</a>
+    <a href="#search"><span>⌕</span>Search</a>
+    <a href="#keys"><span>⌨</span>Shortcuts</a>
+    <a href="#about"><span>ⓘ</span>About</a>
+  </nav>
+
+  <main><div class="wrap">
+    <section id="look">
+      <h2>Look &amp; Feel</h2>
+      <p class="sub">Colors, dark mode and how the page sits in the window.</p>
+      <div class="card">
+        <div class="row col">
+          <div class="label"><b>Layout preview</b></div>
+          <div class="preview" id="preview">
+            <div class="pv-side" id="pvSide"><i class="a"></i><i></i><i></i><i></i></div>
+            <div class="pv-page" id="pvPage"></div>
+          </div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Accent color</b><small>For the current workspace. Each workspace can have its own.</small></div>
+          <div class="swatches" id="accent"></div>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Background</b><small>The color behind the sidebar and around pages.</small></div>
+          <div class="swatches" id="bg"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Content margin</b><small>Space between the page and the window edge.</small></div>
+          <div class="slider"><input type="range" min="0" max="24" data-key="gap"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Corner rounding</b><small>How round the page's corners are.</small></div>
+          <div class="slider"><input type="range" min="0" max="24" data-key="radius"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Dark mode for websites</b><small>Sites that have a dark theme use it.</small></div>
+          <label class="switch"><input type="checkbox" data-key="darkMode"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Force dark on every site</b><small id="forceNote">Darkens sites that have no dark theme. Needs a restart.</small></div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button class="btn" id="restart" hidden>Restart now</button>
+            <label class="switch"><input type="checkbox" data-key="forceDark"><span></span></label>
+          </div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Media pill</b><small>A pill at the top of the page while something plays, with play/pause on hover. Toasts still show there when it's off.</small></div>
+          <label class="switch"><input type="checkbox" data-key="islandMedia"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="sidebar">
+      <h2>Sidebar</h2>
+      <p class="sub">Where the sidebar lives and how it behaves when collapsed.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Position</b></div>
+          <div class="seg" data-key="sidebarRight"><button data-v="false">Left</button><button data-v="true">Right</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Width</b></div>
+          <div class="slider"><input type="range" min="200" max="420" step="4" data-key="sidebarWidth"><output></output></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Collapsed sidebar</b><small><kbd>Ctrl</kbd> <kbd>B</kbd> collapses and expands it.</small></div>
+          <div class="seg" data-key="sidebar"><button data-v="true">Expanded</button><button data-v="false">Collapsed</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>When collapsed, show</b></div>
+          <div class="seg" data-key="collapsedStyle"><button data-v="icons">Favicons</button><button data-v="hidden">Nothing</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Expand on hover</b><small>Slide the full sidebar over the page when the mouse reaches it.</small></div>
+          <label class="switch"><input type="checkbox" data-key="hoverExpand"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Window buttons</b><small>The close / minimize / maximize dots.</small></div>
+          <label class="switch"><input type="checkbox" data-key="showWinControls"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="tabs">
+      <h2>Tabs</h2>
+      <p class="sub">Drag tabs into Essentials to pin them for every workspace.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Close button</b></div>
+          <div class="seg" data-key="closeButton"><button data-v="hover">On hover</button><button data-v="always">Always</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Open new tabs</b></div>
+          <div class="seg" data-key="newTabPosition"><button data-v="end">At the end</button><button data-v="next">Next to current</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspaces">
+      <h2>Workspaces</h2>
+      <p class="sub">Separate sets of tabs. Switch with the icons at the bottom of the sidebar.</p>
+      <div class="card" id="wsList"></div>
+      <p><button class="btn" id="addWs">+ New workspace</button></p>
+    </section>
+
+    <section id="extensions">
+      <h2>Extensions</h2>
+      <p class="sub">Install Chrome extensions from the Chrome Web Store. Their buttons appear at the top of the sidebar.</p>
+      <div class="card" id="extList"></div>
+      <p><button class="btn accent" id="getExt">Get extensions from Chrome Web Store</button></p>
+      <p class="note">Most extensions work, including password managers, Dark Reader and React DevTools. Some that need parts of Chrome that Drift doesn't have may not.</p>
+    </section>
+
+    <section id="performance">
+      <h2>Performance</h2>
+      <p class="sub">Keep Drift light when you have lots of tabs open.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Unload inactive tabs</b><small>Frees memory from tabs you haven't used in a while. They reload when you click them. Tabs playing audio are never unloaded.</small></div>
+          <select data-key="unloadAfter" id="unloadAfter">
+            <option value="0">Never</option><option value="10">After 10 min</option><option value="30">After 30 min</option>
+            <option value="60">After 1 hour</option><option value="120">After 2 hours</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Dev ring on local pages</b><small>A glowing ring around localhost, 127.0.0.1, *.local and file:// pages so you always know you're on your dev build.</small></div>
+          <label class="switch"><input type="checkbox" data-key="devRing"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy">
+      <h2>Privacy &amp; Shields</h2>
+      <p class="sub">Protection runs on every site. Turn shields off for one site from the shield button.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Ads &amp; trackers blocked</b><small>Since you started using Drift.</small></div>
+          <div class="stat" id="blocked">0</div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Block ads, trackers &amp; cookie banners</b><small>EasyList, EasyPrivacy and uBlock Origin filter lists.</small></div>
+          <label class="switch"><input type="checkbox" data-key="blockAds"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Block third-party cookies</b><small>Stops sites following you across the web. Turn off if a login breaks.</small></div>
+          <label class="switch"><input type="checkbox" data-key="blockCookies"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Strip tracking from links</b><small>Removes utm_, fbclid, gclid and similar.</small></div>
+          <label class="switch"><input type="checkbox" data-key="stripParams"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Send Global Privacy Control</b><small>Tells sites not to sell or share your data.</small></div>
+          <label class="switch"><input type="checkbox" data-key="gpc"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Filter lists</b><small id="lists"></small></div>
+          <button class="btn" id="updateLists">Update now</button>
+        </div>
+        <div class="row col">
+          <div class="label"><b>Sites with shields down</b></div>
+          <div class="chips" id="unshielded"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Clear browsing data</b><small>Cookies, site storage and cache. You'll be signed out of sites.</small></div>
+          <button class="btn danger" id="clearData">Clear data</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="search">
+      <h2>Search</h2>
+      <p class="sub">Used by the address bar and the new tab page.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Search engine</b></div>
+          <select id="engine" data-key="search"></select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Search suggestions</b><small>Show suggestions as you type in the Ctrl+T box. What you type is sent to your search engine.</small></div>
+          <label class="switch"><input type="checkbox" data-key="suggestions"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Browsing history</b><small>Used for the History panel and Ctrl+T suggestions. Stored only on this computer.</small></div>
+          <button class="btn danger" id="clearHistory">Clear history</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="keys">
+      <h2>Shortcuts</h2>
+      <p class="sub">&nbsp;</p>
+      <div class="card keys" id="keyList"></div>
+    </section>
+
+    <section id="about">
+      <h2>About Drift</h2>
+      <p class="sub" id="version"></p>
+    </section>
+  </div></main>
+
+  <script>
+    const api = window.driftSettings;
+    const $ = (s) => document.querySelector(s);
+    const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444', '#a3a3a3'];
+    const BGS = ['#141318', '#0b0b0d', '#101722', '#141a1c', '#1b1418', '#121a14', '#1e1b16', '#1c1c1f'];
+    let I = null;
+
+    // Toasts are shown by Drift's sileo toast layer.
+    const toast = (msg) => api.toast({ type: 'success', title: msg });
+
+    async function set(key, value) {
+      if (await api.set(key, value)) { I.settings[key] = value; render(); }
+    }
+
+    function swatches(box, colors, current, pick) {
+      box.replaceChildren();
+      const cur = (current || '').toLowerCase();
+      for (const c of colors) {
+        const b = document.createElement('button');
+        b.className = `sw${c === cur ? ' on' : ''}`;
+        b.style.setProperty('--c', c);
+        b.title = c;
+        b.onclick = () => pick(c);
+        box.append(b);
+      }
+      const l = document.createElement('label');
+      l.className = `sw custom${colors.includes(cur) ? '' : ' on'}`;
+      l.title = 'Pick any color';
+      const inp = document.createElement('input');
+      inp.type = 'color'; inp.value = cur || '#888888';
+      inp.oninput = () => pick(inp.value, true);
+      l.append(inp);
+      box.append(l);
+    }
+
+    function render() {
+      const s = I.settings;
+      const ws = I.workspaces.find((w) => w.id === I.activeWs) || I.workspaces[0];
+      document.documentElement.style.setProperty('--accent', ws.color);
+      document.documentElement.style.setProperty('--bg', s.bg);
+
+      if (document.activeElement?.type !== 'color') {
+        swatches($('#accent'), ACCENTS, ws.color, async (c) => { I = await api.ws({ action: 'update', id: ws.id, color: c }); render(); });
+        swatches($('#bg'), BGS, s.bg, (c) => set('bg', c));
+      }
+      document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.checked = !!s[i.dataset.key]; });
+      document.querySelectorAll('input[type=range][data-key]').forEach((i) => {
+        if (document.activeElement !== i) i.value = s[i.dataset.key];
+        i.nextElementSibling.textContent = `${s[i.dataset.key]}px`;
+      });
+      document.querySelectorAll('.seg[data-key]').forEach((g) => {
+        g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(s[g.dataset.key])));
+      });
+      $('#restart').hidden = s.forceDark === I.forceDarkActive;
+
+      // preview
+      const scale = 0.35;
+      const side = s.sidebar ? s.sidebarWidth * scale : s.collapsedStyle === 'icons' ? 22 : 0;
+      $('#preview').classList.toggle('right', s.sidebarRight);
+      $('#pvSide').style.width = `${side}px`;
+      $('#pvSide').style.display = side ? 'flex' : 'none';
+      $('#pvSide').querySelectorAll('i').forEach((i) => { i.style.width = s.sidebar ? '' : '12px'; });
+      $('#preview').style.padding = `${Math.max(2, s.gap * 0.6)}px`;
+      $('#pvPage').style.borderRadius = `${s.radius * 0.6}px`;
+
+      // workspaces
+      const list = $('#wsList');
+      list.replaceChildren();
+      for (const w of I.workspaces) {
+        const row = document.createElement('div');
+        row.className = 'ws';
+        row.style.setProperty('--c', w.color);
+        const ico = document.createElement('input');
+        ico.className = 'ico'; ico.value = w.icon; ico.title = 'Type or paste any emoji';
+        ico.onfocus = () => ico.select();
+        ico.oninput = async () => {
+          const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+          const g = [...seg.segment(ico.value.trim())].map((x) => x.segment);
+          const pick = g.find((x) => x !== w.icon) || g[0];
+          if (!pick) return;
+          I = await api.ws({ action: 'update', id: w.id, icon: pick }); render();
+        };
+        const name = document.createElement('input');
+        name.type = 'text'; name.value = w.name; name.maxLength = 40;
+        name.onchange = async () => { I = await api.ws({ action: 'update', id: w.id, name: name.value }); render(); };
+        name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+        const col = document.createElement('label');
+        col.className = 'sw custom'; col.title = 'Workspace color';
+        const ci = document.createElement('input');
+        ci.type = 'color'; ci.value = w.color;
+        ci.oninput = async () => { I = await api.ws({ action: 'update', id: w.id, color: ci.value }); };
+        ci.onchange = render;
+        col.append(ci);
+        row.append(ico, name);
+        if (w.id === I.activeWs) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'current'; row.append(t); }
+        row.append(col);
+        const del = document.createElement('button');
+        del.className = 'btn danger'; del.textContent = 'Delete';
+        del.disabled = I.workspaces.length < 2;
+        del.style.opacity = del.disabled ? .4 : 1;
+        del.onclick = async () => {
+          if (!confirm(`Delete "${w.name}" and close its tabs?`)) return;
+          I = await api.ws({ action: 'delete', id: w.id }); render();
+        };
+        row.append(del);
+        list.append(row);
+      }
+
+      // privacy
+      $('#blocked').textContent = s.totalBlocked.toLocaleString();
+      $('#lists').textContent = !I.engineReady ? 'Loading…' : s.listsUpdated ? `Updated ${new Date(s.listsUpdated).toLocaleString()}` : 'Active';
+      const chips = $('#unshielded');
+      chips.replaceChildren();
+      if (!I.shieldsOff.length) chips.innerHTML = '<span class="empty">None — shields are up everywhere.</span>';
+      for (const h of I.shieldsOff) {
+        const c = document.createElement('span'); c.className = 'chip'; c.textContent = h;
+        const x = document.createElement('button'); x.textContent = '×'; x.title = 'Turn shields back on';
+        x.onclick = async () => { I = await api.unshield(h); render(); };
+        c.append(x); chips.append(c);
+      }
+
+      // search
+      const sel = $('#engine');
+      if (!sel.options.length) for (const [k, n] of Object.entries(I.searchEngines)) sel.append(new Option(n, k));
+      sel.value = s.search;
+
+      $('#unloadAfter').value = String(s.unloadAfter);
+      renderExtensions();
+      $('#version').textContent = `Version ${I.version} · Electron ${I.electron} · Chromium ${I.chrome}`;
+    }
+
+    // controls
+    document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.onchange = () => set(i.dataset.key, i.checked); });
+    document.querySelectorAll('input[type=range][data-key]').forEach((i) => { i.oninput = () => set(i.dataset.key, Number(i.value)); });
+    document.querySelectorAll('.seg[data-key]').forEach((g) => g.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => {
+        const v = b.dataset.v;
+        set(g.dataset.key, v === 'true' ? true : v === 'false' ? false : v);
+      };
+    }));
+    $('#engine').onchange = (e) => set('search', e.target.value);
+    $('#unloadAfter').onchange = (e) => set('unloadAfter', Number(e.target.value));
+    $('#getExt').onclick = () => api.openWebStore();
+    $('#clearHistory').onclick = async () => { if (confirm('Clear all browsing history?')) { await api.clearHistory(); } };
+    async function renderExtensions() {
+      const list = await api.extensions();
+      const box = $('#extList');
+      box.replaceChildren();
+      if (!list || !list.length) {
+        box.innerHTML = '<div class="row"><span class="empty">No extensions installed yet.</span></div>';
+        return;
+      }
+      for (const x of list) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('div');
+        label.className = 'label';
+        const b = document.createElement('b'); b.textContent = `${x.name}`;
+        const sm = document.createElement('small'); sm.textContent = `${x.version} · ${x.description}`.slice(0, 140);
+        label.append(b, sm);
+        const del = document.createElement('button');
+        del.className = 'btn danger'; del.textContent = 'Remove';
+        del.onclick = async () => { if (confirm(`Remove ${x.name}?`)) { await api.removeExtension(x.id); renderExtensions(); } };
+        row.append(label, del);
+        box.append(row);
+      }
+    }
+    $('#restart').onclick = () => api.restart();
+    $('#addWs').onclick = async () => { I = await api.ws({ action: 'add' }); render(); toast('Workspace added'); };
+    $('#updateLists').onclick = async () => { $('#lists').textContent = 'Updating…'; I = await api.updateLists(); render(); };
+    $('#clearData').onclick = async () => {
+      if (!confirm('Clear cookies, site data and cache? You will be signed out of websites.')) return;
+      await api.clearData();
+    };
+
+    const KEYS = [
+      ['Close tab', 'Ctrl W'], ['Reopen closed tab', 'Ctrl Shift T'],
+      ['Next / previous tab', 'Ctrl Tab'], ['Go to tab 1–8 / last', 'Ctrl 1–9'], ['Focus address bar', 'Ctrl L'],
+      ['Find in page', 'Ctrl F'], ['Dev tools pill (phone / tablet / console)', 'Ctrl D'], ['Console', 'F12'], ['Add to / remove from Essentials', 'Ctrl Shift D'], ['Collapse / expand sidebar', 'Ctrl B'],
+      ['Toggle shields for site', 'Ctrl Shift S'], ['Screenshot an area', 'Ctrl Shift X'], ['Back / forward', 'Alt ← / →'], ['Reload', 'Ctrl R'],
+      ['Zoom in / out / reset', 'Ctrl + / − / 0'], ['Search box over page', 'Ctrl T'], ['Settings', 'Ctrl ,'], ['Quit', 'Ctrl Q'],
+    ];
+    $('#keyList').innerHTML = KEYS.map(([a, k]) => `<div>${a}</div><div>${k.split(' ').map((x) => (x === '/' ? ' / ' : `<kbd>${x}</kbd>`)).join(' ')}</div>`).join('');
+
+    // highlight nav item for the section in view
+    const links = [...document.querySelectorAll('nav a')];
+    const main = document.querySelector('main');
+    main.addEventListener('scroll', () => {
+      let cur = links[0];
+      for (const a of links) if (document.querySelector(a.getAttribute('href')).offsetTop - 80 <= main.scrollTop) cur = a;
+      links.forEach((a) => a.classList.toggle('on', a === cur));
+    });
+
+    async function refresh() { I = await api.get(); if (I) render(); }
+    refresh();
+    // pick up changes made from the sidebar (e.g. workspace color, Ctrl+B)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    window.addEventListener('focus', refresh);
+  </script>
+</body>
+</html>
