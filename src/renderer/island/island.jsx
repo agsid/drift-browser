@@ -14,7 +14,7 @@ import './island.css';
 const api = window.islandApi;
 // Room around the shape for its shadow. The small pills get less, because the view's
 // transparent margin still catches clicks meant for the page underneath.
-const PAD = { big: [40, 28], small: [20, 16] };
+const PAD = { big: [48, 36], small: [40, 32] };
 const BOX = { pill: [200, 36], open: [360, 140], school: [200, 36], buddy: [112, 36], talk: [250, 36], home: [340, 0] };
 const NOTE_W = 340;
 
@@ -166,11 +166,11 @@ function chime() {
 }
 
 // The buddy: always there when nothing else is.
-function Buddy({ now, timerEnd, talking, onTalk }) {
+function Buddy({ now, timerEnd, talking, onTalk, look }) {
   const left = timerEnd ? timerEnd - now : 0;
   return (
     <div className="layer buddy-l">
-      <EyeTracker size={24} shape="Ball" eyes="Slant" eyeScale={1.25} follow={70} bounce={30} external reach={320} onTalk={onTalk} />
+      <EyeTracker size={24} shape={look.shape} eyes={look.eyes} eyeScale={1.25} follow={70} bounce={30} external reach={320} onTalk={onTalk} />
       {!talking && (timerEnd
         ? <span className="bt timer"><Icon d={I.timer} />{mmss(left)}</span>
         : <span className="bt">{clock(new Date(now))}</span>)}
@@ -179,13 +179,13 @@ function Buddy({ now, timerEnd, talking, onTalk }) {
 }
 
 // Hovered or clicked: the buddy's home card.
-function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef }) {
+function Home({ now, school, timerEnd, startTimer, stopTimer, breakIn, innerRef, look }) {
   const d = new Date(now);
   return (
     <div className="layer home-l">
       <div ref={innerRef} className="home-in">
         <div className="hrow">
-          <EyeTracker size={40} shape="Ball" eyes="Slant" eyeScale={1.2} follow={70} bounce={30} external reach={320} />
+          <EyeTracker size={40} shape={look.shape} eyes={look.eyes} eyeScale={1.2} follow={70} bounce={30} external reach={320} />
           <div className="hhead">
             <b>{greeting(d)}</b>
             <span>{d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
@@ -309,12 +309,20 @@ function App() {
     if (note) startNoteTimer(1600);
   };
   const radius = state === 'open' || state === 'home' ? 26 : state === 'note' ? 22 : 18;
+  // The buddy's look from Settings; the eyes are dark on a light body and light on a dark one.
+  const body = /^#[0-9a-f]{6}$/i.test(cfg.color || '') ? cfg.color : '#f3f2f8';
+  const lum = (() => { const n = parseInt(body.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; })();
+  const look = { shape: cfg.shape || 'Ball', eyes: cfg.eyes || 'Slant' };
+  const tone = { '--buddy-body': body, '--buddy-eye': lum > 0.55 ? '#0b0a0f' : '#ffffff' };
   const breakIn = cfg.breakAt ? Math.max(1, Math.round((cfg.breakAt - now) / 60000)) : null;
 
   return (
+    <>
+    {/* a soft colored glow under the shape, fully faded out inside the view's margin */}
+    <div className={`glow ${state}${cfg.glow === false ? ' off' : ''}`} style={{ width: Math.max(0, bw - 8), height: Math.max(0, bh - 8), borderRadius: radius }} />
     <div
       className={`island ${state}`}
-      style={{ width: bw, height: bh, borderRadius: radius }}
+      style={{ width: bw, height: bh, borderRadius: radius, ...tone }}
       onMouseEnter={enter}
       onMouseLeave={exit}
       onClick={() => { if (state === 'pill' || state === 'buddy') setOpen(true); }}
@@ -328,10 +336,10 @@ function App() {
       {schoolOn && !media && <School s={pill} now={now} />}
       {cfg.buddy && !media && !schoolOn && (
         <>
-          <Buddy now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
+          <Buddy look={look} now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
           {state === 'home' && (
             <Home
-              now={now} school={sch} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
+              look={look} now={now} school={sch} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
               startTimer={(m) => { setTimerEnd(Date.now() + m * 60000); setNow(Date.now()); }}
               stopTimer={() => setTimerEnd(0)}
             />
@@ -346,6 +354,7 @@ function App() {
         />
       )}
     </div>
+    </>
   );
 }
 

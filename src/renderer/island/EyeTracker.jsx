@@ -73,6 +73,9 @@ const STYLES = {
   Slant: { w: 9, h: 15, r: 4.5 },
   Dots: { w: 11, h: 11, r: 5.5 },
   Squares: { w: 12, h: 12, r: 3.5 },
+  /* Drift: two more for the buddy settings */
+  Sleepy: { w: 14, h: 6, r: 3 },
+  Tall: { w: 7, h: 18, r: 3.5 },
 };
 /* half the gap between the eyes, as a fraction of the radius */
 const GAP = 0.19;

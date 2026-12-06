@@ -120,6 +120,7 @@ let settings = {
   unloadAfter: 30, devRing: true, suggestions: true, islandMedia: true,
   school: fs.existsSync(school.appDataFile()), schoolSource: fs.existsSync(school.appDataFile()) ? 'app' : 'wilton', schoolIsland: true,
   passwordsOffer: true, islandBuddy: true, breakEvery: 40,
+  buddyShape: 'Ball', buddyEyes: 'Slant', buddyColor: '#f3f2f8', buddyGlow: true,
 };
 const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const isBool = (v) => typeof v === 'boolean';
@@ -134,6 +135,8 @@ const SCHEMA = {
   unloadAfter: oneOf(0, 10, 30, 60, 120), devRing: isBool, suggestions: isBool, islandMedia: isBool,
   school: isBool, schoolSource: oneOf('app', 'wilton'), schoolIsland: isBool, passwordsOffer: isBool,
   islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
+  buddyShape: oneOf('Ball', 'Cube', 'Pill', 'Hexagon', 'Hex flat'), buddyEyes: oneOf('Slant', 'Dots', 'Squares', 'Sleepy', 'Tall'),
+  buddyColor: isColor, buddyGlow: isBool,
 };
 let extensions = null;
 let overlay = false;   // collapsed sidebar temporarily expanded over the page
@@ -1183,7 +1186,10 @@ let breakAt = 0;        // when the next "time to stretch" note is due (focused 
 let lastFocusTick = Date.now();
 function pushIslandConfig() {
   if (!island) return;
-  island.webContents.send('config', { buddy: settings.islandBuddy, breakAt: settings.breakEvery ? breakAt : 0 });
+  island.webContents.send('config', {
+    buddy: settings.islandBuddy, breakAt: settings.breakEvery ? breakAt : 0,
+    shape: settings.buddyShape, eyes: settings.buddyEyes, color: settings.buddyColor, glow: settings.buddyGlow,
+  });
 }
 // Count only the minutes Drift is in front; a break note when they add up.
 const BREAK_LINES = [
@@ -1627,7 +1633,7 @@ function setSetting(key, value) {
   applyTheme(); layout(); push(); save();
   if (key === 'devRing') for (const t of tabs.values()) applyDevGlow(t);
   if (key === 'islandMedia') islandMedia();
-  if (key === 'islandBuddy' || key === 'breakEvery') { if (key === 'breakEvery') breakAt = 0; ensureIsland().then(pushIslandConfig); }
+  if (key === 'islandBuddy' || key === 'breakEvery' || key.startsWith('buddy')) { if (key === 'breakEvery') breakAt = 0; ensureIsland().then(pushIslandConfig); }
   if (key === 'schoolIsland' || key === 'school') { schoolKey = ''; pushSchool(); }
   // Privacy changes take effect on the current page right away.
   if (['blockAds', 'blockCookies', 'stripParams', 'gpc'].includes(key) && prev !== value) {

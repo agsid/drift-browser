@@ -140,6 +140,7 @@
     <a href="#performance"><span>⚡</span>Performance</a>
     <a href="#privacy"><span>🛡️</span>Privacy &amp; Shields</a>
     <a href="#search"><span>⌕</span>Search</a>
+    <a href="#buddy"><span>🙂</span>Buddy</a>
     <a href="#school"><span>🎒</span>School</a>
     <a href="#passwords"><span>🔑</span>Passwords</a>
     <a href="#import"><span>⇩</span>Import data</a>
@@ -190,8 +191,15 @@
           <div class="label"><b>Media pill</b><small>A pill at the top of the page while something plays, with play/pause on hover. Toasts still show there when it's off.</small></div>
           <label class="switch"><input type="checkbox" data-key="islandMedia"><span></span></label>
         </div>
+      </div>
+    </section>
+
+    <section id="buddy">
+      <h2>Buddy</h2>
+      <p class="sub">The little friend at the top of the page. Make it yours: changes show up right away.</p>
+      <div class="card">
         <div class="row">
-          <div class="label"><b>Buddy</b><small>A little ball with eyes at the top of the page that follows your cursor and shows the time. Hover it for the date, your next class and a focus timer; click its face to say hi. Right-click hides it.</small></div>
+          <div class="label"><b>Show the buddy</b><small>A little ball with eyes at the top of the page that follows your cursor and shows the time. Hover it for the date, your next class and a focus timer; click its face to say hi. Right-click hides it.</small></div>
           <label class="switch"><input type="checkbox" data-key="islandBuddy"><span></span></label>
         </div>
         <div class="row">
@@ -200,6 +208,22 @@
             <option value="0">Off</option><option value="20">Every 20 min</option><option value="30">Every 30 min</option>
             <option value="40">Every 40 min</option><option value="60">Every hour</option>
           </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Body shape</b></div>
+          <div class="seg" data-key="buddyShape"><button data-v="Ball">Ball</button><button data-v="Cube">Cube</button><button data-v="Pill">Pill</button><button data-v="Hexagon">Hexagon</button><button data-v="Hex flat">Hex flat</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Eyes</b></div>
+          <div class="seg" data-key="buddyEyes"><button data-v="Slant">Slant</button><button data-v="Dots">Dots</button><button data-v="Squares">Squares</button><button data-v="Sleepy">Sleepy</button><button data-v="Tall">Tall</button></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Body color</b><small>The eyes switch between dark and light to stay easy to see.</small></div>
+          <div class="swatches" id="buddyColor"></div>
+        </div>
+        <div class="row">
+          <div class="label"><b>Glow</b><small>A soft white glow under the pill.</small></div>
+          <label class="switch"><input type="checkbox" data-key="buddyGlow"><span></span></label>
         </div>
       </div>
     </section>
@@ -441,6 +465,7 @@
     const api = window.driftSettings;
     const $ = (s) => document.querySelector(s);
     const ACCENTS = ['#8b7cf6', '#f2765a', '#3fb6a8', '#e5b94e', '#5aa0f2', '#e06bb3', '#7bc96f', '#ef4444', '#a3a3a3'];
+    const BUDDY_COLORS = ['#f3f2f8', '#fcd34d', '#fdba74', '#f9a8d4', '#c4b5fd', '#7dd3fc', '#86efac', '#3b3946'];
     const BGS = ['#141318', '#0b0b0d', '#101722', '#141a1c', '#1b1418', '#121a14', '#1e1b16', '#1c1c1f'];
     let I = null;
 
@@ -481,6 +506,7 @@
       if (document.activeElement?.type !== 'color') {
         swatches($('#accent'), ACCENTS, ws.color, async (c) => { I = await api.ws({ action: 'update', id: ws.id, color: c }); render(); });
         swatches($('#bg'), BGS, s.bg, (c) => set('bg', c));
+        swatches($('#buddyColor'), BUDDY_COLORS, s.buddyColor, (c) => set('buddyColor', c));
       }
       document.querySelectorAll('input[type=checkbox][data-key]').forEach((i) => { i.checked = !!s[i.dataset.key]; });
       document.querySelectorAll('input[type=range][data-key]').forEach((i) => {

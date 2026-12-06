@@ -3,6 +3,13 @@
 All notable changes to Drift. Drift shows the newest entry in Settings › About, and after it
 updates itself it tells you what changed.
 
+## 1.0.3
+
+- Make the buddy yours: new Settings › Buddy section with body shape (ball, cube, pill,
+  hexagon), eyes (slant, dots, squares, sleepy, tall) and body color. Changes show up right away.
+- The pill is plain black again, with a soft white glow underneath that fades out smoothly
+  instead of ending in a hard line. You can turn the glow off.
+
 ## 1.0.2
 
 - Importing from other browsers works on Windows even while Chrome, Edge or Brave is open
