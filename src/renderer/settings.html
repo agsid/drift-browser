@@ -18,7 +18,9 @@
     nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; color: var(--muted); text-decoration: none; margin-bottom: 2px; }
     nav a:hover { background: var(--card); color: var(--fg); }
     nav a.on { background: rgba(255,255,255,.1); color: var(--fg); }
-    nav a span { width: 18px; text-align: center; }
+    .ni { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .news-head { display: flex; align-items: center; gap: 8px; }
+    .news-head .ni { color: var(--accent); }
     main { flex: 1; overflow-y: auto; padding: 36px 48px 80px; scroll-behavior: smooth; }
     .wrap { max-width: 720px; }
     section { margin-bottom: 40px; scroll-margin-top: 30px; }
@@ -132,20 +134,20 @@
 <body>
   <nav>
     <h1>Settings</h1>
-    <a href="#look" class="on"><span>🎨</span>Look &amp; Feel</a>
-    <a href="#sidebar"><span>▤</span>Sidebar</a>
-    <a href="#tabs"><span>◫</span>Tabs</a>
-    <a href="#workspaces"><span>✦</span>Workspaces</a>
-    <a href="#extensions"><span>🧩</span>Extensions</a>
-    <a href="#performance"><span>⚡</span>Performance</a>
-    <a href="#privacy"><span>🛡️</span>Privacy &amp; Shields</a>
-    <a href="#search"><span>⌕</span>Search</a>
-    <a href="#buddy"><span>🙂</span>Buddy</a>
-    <a href="#school"><span>🎒</span>School</a>
-    <a href="#passwords"><span>🔑</span>Passwords</a>
-    <a href="#import"><span>⇩</span>Import data</a>
-    <a href="#keys"><span>⌨</span>Shortcuts</a>
-    <a href="#about"><span>ⓘ</span>About</a>
+    <a href="#look" class="on"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3-3.5 3H16a2 2 0 0 0-1.4 3.4A2 2 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01"/></svg>Look &amp; Feel</a>
+    <a href="#sidebar"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18"/></svg>Sidebar</a>
+    <a href="#tabs"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM3 9h18M9 4v5"/></svg>Tabs</a>
+    <a href="#workspaces"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Workspaces</a>
+    <a href="#extensions"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a2 2 0 1 0-4 0v2H6a1 1 0 0 0-1 1v4h2a2 2 0 1 1 0 4H5v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-4z"/></svg>Extensions</a>
+    <a href="#performance"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Performance</a>
+    <a href="#privacy"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>Privacy &amp; Shields</a>
+    <a href="#search"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg>Search</a>
+    <a href="#buddy"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg>Buddy</a>
+    <a href="#school"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></svg>School</a>
+    <a href="#passwords"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM13 11l-8.5 8.5M7.5 16.5l2 2M5 19l2 2"/></svg>Passwords</a>
+    <a href="#import"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Import data</a>
+    <a href="#keys"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>Shortcuts</a>
+    <a href="#about"None><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"/></svg>About</a>
   </nav>
 
   <main><div class="wrap">
@@ -448,7 +450,7 @@
       <h2>About Drift</h2>
       <p class="sub" id="version"></p>
       <div class="card news" id="newsCard" hidden>
-        <div class="news-head">✨ What's new in <span id="newsVer"></span></div>
+        <div class="news-head"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4"/></svg>What's new in <span id="newsVer"></span></div>
         <ul id="newsList"></ul>
         <a class="news-all" href="https://github.com/agsid/drift-browser/blob/main/CHANGELOG.md" target="_blank">Full changelog</a>
       </div>

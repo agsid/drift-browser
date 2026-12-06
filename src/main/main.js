@@ -398,12 +398,13 @@ function toUrl(text) {
   return SEARCH[settings.search].url.replace('%s', encodeURIComponent(text));
 }
 
-function createTab({ url = NEWTAB, wsId, pinned = false, title, favicon = null, activate: act = true, lazy = false, index } = {}) {
+function createTab({ url = NEWTAB, wsId, pinned = false, title, favicon = null, activate: act = true, lazy = false, index, pinUrl, pinTitle } = {}) {
   const t = {
     id: nextId++, url, title: title || (url === NEWTAB ? 'New Tab' : url), favicon,
     wsId: pinned ? null : (wsId ?? activeWs), pinned, loading: false, blocked: 0, blockedUrls: new Set(),
     view: null, canBack: false, canFwd: false, audible: false, muted: false, pendingUrl: null,
   };
+  if (pinned) { t.pinUrl = pinUrl || url; t.pinTitle = pinTitle || t.title; }
   tabs.set(t.id, t);
   if (index == null || index < 0) order.push(t.id); else order.splice(index, 0, t.id);
   if (!lazy) ensureView(t);
@@ -509,6 +510,7 @@ function activate(id) {
   ensureView(t);
   const prev = tabs.get(activeId);
   if (prev) prev.lastUsed = Date.now();
+  if (prev && !prev.pinned && prev.id !== id) lastActive[`${activeWs}:prev`] = prev.id; // where closing an Essential goes back to
   activeId = id;
   t.lastUsed = Date.now();
   lastActive[activeWs] = id;
@@ -529,6 +531,9 @@ function closeTab(id) {
   if (quitting || !win || win.isDestroyed()) return;
   const t = tabs.get(id);
   if (!t) return;
+  // Closing an Essential doesn't remove it (only Ctrl+Shift+D or "Remove from Essentials"
+  // does): it's unloaded and goes back to the page it was pinned with.
+  if (t.pinned) return closeEssential(t);
   if (t.url && t.url !== NEWTAB) closedTabs.push({ url: t.url, wsId: t.wsId, pinned: t.pinned });
   const idx = order.indexOf(id);
   order.splice(idx, 1);
@@ -547,6 +552,26 @@ function closeTab(id) {
     activeId = null;
     if (next != null) activate(next); else createTab();
   }
+  push(); save();
+}
+
+function closeEssential(t) {
+  if (activeId === t.id) {
+    const others = order.filter((i) => { const o = tabs.get(i); return !o.pinned && o.wsId === activeWs; });
+    const back = tabs.get(lastActive[`${activeWs}:prev`]);
+    const next = back && !back.pinned && back.wsId === activeWs ? back.id : others[others.length - 1];
+    if (next != null) activate(next); else createTab();
+  }
+  closeConsole(t);
+  if (t.view) {
+    const wc = t.view.webContents;
+    wcToTab.delete(wc.id);
+    win.contentView.removeChildView(t.view);
+    if (!wc.isDestroyed()) { extensions?.removeTab(wc); wc.close(); }
+    t.view = null;
+  }
+  if (t.pinUrl) { t.url = t.pinUrl; if (t.pinTitle) t.title = t.pinTitle; }
+  t.loading = false; t.audible = false;
   push(); save();
 }
 
@@ -689,7 +714,7 @@ function writeState() {
   try {
     const data = {
       workspaces, activeWs, activeIndex: order.indexOf(activeId),
-      tabs: order.map((id) => { const t = tabs.get(id); return { url: t.url, title: t.title, favicon: t.favicon, wsId: t.wsId, pinned: t.pinned }; }),
+      tabs: order.map((id) => { const t = tabs.get(id); return { url: t.url, title: t.title, favicon: t.favicon, wsId: t.wsId, pinned: t.pinned, pinUrl: t.pinUrl, pinTitle: t.pinTitle }; }),
       settings: { ...settings, shieldsOff: [...shieldsOff] },
     };
     fs.mkdirSync(USER, { recursive: true });
@@ -1569,7 +1594,7 @@ function tabMenu(id) {
   const t = tabs.get(id);
   if (!t) return;
   const items = [
-    { label: t.pinned ? 'Remove from Essentials' : 'Add to Essentials', click: () => togglePin(id) },
+    { label: t.pinned ? 'Remove from Essentials' : 'Add to Essentials', accelerator: 'CmdOrCtrl+Shift+D', registerAccelerator: false, click: () => togglePin(id) },
     { label: t.muted ? 'Unmute Tab' : 'Mute Tab', click: () => { t.muted = !t.muted; t.view?.webContents.setAudioMuted(t.muted); push(); } },
     { label: 'Duplicate Tab', click: () => createTab({ url: t.url, wsId: t.wsId ?? activeWs, index: order.indexOf(id) + 1 }) },
     { label: 'Reload Tab', enabled: !!t.view, click: () => t.view?.webContents.reload() },
@@ -1612,6 +1637,8 @@ function togglePin(id) {
   if (!t) return;
   t.pinned = !t.pinned;
   t.wsId = t.pinned ? null : activeWs;
+  if (t.pinned) { t.pinUrl = t.url; t.pinTitle = t.title; } else { delete t.pinUrl; delete t.pinTitle; }
+  toast({ type: 'info', title: t.pinned ? 'Added to Essentials' : 'Removed from Essentials', description: 'Ctrl+Shift+D', duration: 2200 });
   push(); save();
 }
 
@@ -1785,6 +1812,9 @@ function setupIpc() {
   on('reorder', ({ id, targetId, after, pinned }) => {
     const t = tabs.get(id);
     if (!t) return;
+    if (!!pinned !== t.pinned) {
+      if (pinned) { t.pinUrl = t.url; t.pinTitle = t.title; } else { delete t.pinUrl; delete t.pinTitle; }
+    }
     t.pinned = !!pinned;
     t.wsId = t.pinned ? null : activeWs;
     order = order.filter((i) => i !== id);

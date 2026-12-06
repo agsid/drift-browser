@@ -267,8 +267,17 @@ body.collapsed .topbar { justify-content: center; padding: 0; width: 100%; }
 body.collapsed .nav { margin: 0; }
 /* Every row keeps the same height collapsed and hover-expanded, so the tabs never move
    under the pointer when the card widens: the URL bar shrinks to its shield button, the
-   divider keeps its space, and Essentials stay hidden until the sidebar is pinned open. */
-body.collapsed .essentials, body.peek .essentials { display: none !important; }
+   divider keeps its space, and Essentials show when it expands on hover. Collapsed, they
+   keep their height (measured while shown, --ess-h) behind a small star, so nothing moves. */
+body.collapsed .essentials:not(:empty) {
+  position: relative; display: block; height: var(--ess-h, 48px); width: 40px; overflow: hidden;
+}
+body.collapsed .essentials > * { visibility: hidden; }
+body.collapsed .essentials:not(:empty)::before {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 12px;
+  background: rgba(255, 255, 255, .06) center / 18px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-opacity='.6' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'/%3E%3C/svg%3E");
+}
 body.collapsed .urlwrap { width: 40px; padding: 3px; justify-content: center; }
 body.collapsed #url, body.collapsed #devBadge, body.collapsed #shieldCount { display: none; }
 body.collapsed .shield { width: 32px; padding: 0; justify-content: center; }

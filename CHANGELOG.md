@@ -3,6 +3,14 @@
 All notable changes to Drift. Drift shows the newest entry in Settings › About, and after it
 updates itself it tells you what changed.
 
+## 1.0.4
+
+- Closing an Essential no longer removes it: it's unloaded and goes back to the page it was
+  pinned with. Remove one with Ctrl+Shift+D (or right-click › Remove from Essentials).
+- Essentials show when the collapsed sidebar expands on hover. While collapsed, a small star
+  keeps their space, so the tabs never jump under your cursor.
+- Settings uses clean line icons instead of emojis.
+
 ## 1.0.3
 
 - Make the buddy yours: new Settings › Buddy section with body shape (ball, cube, pill,

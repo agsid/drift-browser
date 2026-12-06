@@ -105,6 +105,8 @@ function render() {
 
   if (!dragId) {
     reconcile($('#essentials'), S.tabs.filter((x) => x.pinned), essNode, true);
+    // the space Essentials take when shown (rows of 4: 48px tall, 6px apart), kept while collapsed
+    { const rows = Math.ceil(S.tabs.filter((x) => x.pinned).length / 4); document.documentElement.style.setProperty('--ess-h', `${rows * 48 + Math.max(0, rows - 1) * 6}px`); }
     reconcile($('#tabs'), S.tabs.filter((x) => !x.pinned && x.wsId === S.activeWs), tabNode, false);
   }
   renderWorkspaces();
@@ -169,6 +171,7 @@ function tabEvents(node, t) {
   node.addEventListener('dragend', endDrag);
 }
 function closeTab(node, id) {
+  if (node.classList.contains('ess')) return send('close', id); // an Essential stays: it's only unloaded
   node.classList.add('leave');
   setTimeout(() => send('close', id), 160);
 }
@@ -550,3 +553,4 @@ window.drift.on('found', (r) => { $('#findCount').textContent = r.total ? `${r.a
 window.drift.on('ws-rename', () => setTimeout(startRename, 50));
 window.drift.on('go', go);
 send('ready');
+
