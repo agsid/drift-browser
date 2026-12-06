@@ -9,6 +9,12 @@ SRC=dist/linux-unpacked
 [ -x "$SRC/drift" ] || { echo "Build first: npm run dist:linux"; exit 1; }
 
 APP="$HOME/.local/share/drift"
+# Replacing the files under a running Drift makes it throw a JavaScript error when it's
+# closed (its app.asar changed underneath it), so wait for it to be closed first.
+if pgrep -f "^$APP/drift" >/dev/null 2>&1; then
+  echo "Drift is running: close it to finish installing (waiting)..."
+  while pgrep -f "^$APP/drift" >/dev/null 2>&1; do sleep 1; done
+fi
 rm -rf "$APP"
 mkdir -p "$APP" "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/512x512/apps"
 cp -r "$SRC"/. "$APP"/

@@ -419,6 +419,7 @@ function ensureView(t) {
   if (typeof view.setBorderRadius === 'function') view.setBorderRadius(settings.radius);
   view.setVisible(false);
   win.contentView.addChildView(view);
+  raiseIsland();
   t.view = view;
   const wc = view.webContents;
   wcToTab.set(wc.id, t);
@@ -1015,7 +1016,7 @@ async function pushSchool() {
   const key = JSON.stringify(out && { ...out, pill: pill && { ...pill, seconds: Math.floor(pill.seconds / 30), progress: 0 } });
   if (key === schoolKey) return;
   schoolKey = key;
-  if (!island) return;
+  if (!island && !pill) return;
   await ensureIsland();
   island.webContents.send('school', out && { ...out, pill: pill && { ...pill, at: Date.now() } });
 }
@@ -1371,7 +1372,7 @@ function toggleDevPill() {
     devPill.setVisible(false);
   }
   const show = !pillOpen();
-  if (show) { win.contentView.addChildView(devPill); placePill(); }
+  if (show) { win.contentView.addChildView(devPill); placePill(); raiseIsland(); }
   devPill.setVisible(show);
   pillState();
 }
@@ -1450,6 +1451,7 @@ function toggleConsole() {
   t.devtoolsView = v;
   win.contentView.addChildView(v);
   if (pillOpen()) win.contentView.addChildView(devPill);
+  raiseIsland();
   const wc = t.view.webContents;
   wc.setDevToolsWebContents(v.webContents);
   wc.openDevTools({ mode: 'detach', activate: false });

@@ -294,12 +294,17 @@ function App() {
     else shrink.current = setTimeout(send, state === 'none' ? 420 : 560);
   }, [state, bw, bh, padX, padY]);
 
+  // Hovering opens the card after a short pause, so moving the cursor across the top of
+  // the page doesn't pop it open over what you were about to click.
+  const hover = useRef(0);
   const enter = () => {
     clearTimeout(leave.current);
+    clearTimeout(hover.current);
     if (note) clearTimeout(timer.current); // reading it: keep it up
-    else if (media || (cfg.buddy && !schoolOn)) setOpen(true);
+    else if (media || (cfg.buddy && !schoolOn)) hover.current = setTimeout(() => setOpen(true), open ? 0 : 350);
   };
   const exit = () => {
+    clearTimeout(hover.current);
     leave.current = setTimeout(() => setOpen(false), 260);
     if (note) startNoteTimer(1600);
   };
@@ -323,7 +328,7 @@ function App() {
       {schoolOn && !media && <School s={pill} now={now} />}
       {cfg.buddy && !media && !schoolOn && (
         <>
-          <Buddy now={now} timerEnd={timerEnd} talking={talking} onTalk={setTalking} />
+          <Buddy now={now} timerEnd={timerEnd} talking={talking} onTalk={(v) => { if (v) clearTimeout(hover.current); setTalking(v); }} />
           {state === 'home' && (
             <Home
               now={now} school={sch} timerEnd={timerEnd} breakIn={breakIn} innerRef={homeRef}
