@@ -9,8 +9,9 @@
   --sidebar: 264px;      /* space the sidebar takes, including its outer margins */
   --m: 8px;              /* floating margin around the sidebar card */
   /* motion */
-  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
-  --bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --spring: linear(0.000, 0.038, 0.131, 0.251, 0.380, 0.505, 0.618, 0.716, 0.798, 0.864, 0.915, 0.953, 0.980, 0.998, 1.010, 1.016, 1.019, 1.020, 1.019, 1.017, 1.014, 1.012, 1.009, 1.007, 1.005, 1.004, 1.002, 1.001, 1.001, 1.000, 1);
+  --bounce: cubic-bezier(.34, 1.18, .64, 1);
+  --glide: cubic-bezier(.22, 1, .36, 1); /* no overshoot: sidebar size and view slides */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -36,7 +37,7 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
   background: color-mix(in srgb, var(--bg) 55%, rgba(255, 255, 255, .06));
   border: 1px solid rgba(255, 255, 255, .07);
   box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04);
-  transition: width .5s var(--spring), padding .3s;
+  transition: width .38s var(--glide), padding .3s;
   overflow: hidden;
 }
 body.right #sidebar { left: auto; right: var(--m); }
@@ -94,7 +95,7 @@ body.right #sidebar { left: auto; right: var(--m); }
 .shield.off { color: var(--muted); }
 .shield.off svg { fill-opacity: 0; }
 .shield.bump svg { animation: bump .5s var(--spring); }
-@keyframes bump { 30% { transform: scale(1.35) rotate(-8deg); } }
+@keyframes bump { 30% { transform: scale(1.18) rotate(-5deg); } }
 .devbadge {
   flex: none; font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 3px 7px; border-radius: 6px; margin-right: 3px;
   color: #fff; background: linear-gradient(135deg, #ff7a00, #ffb03a); box-shadow: 0 0 12px rgba(255, 140, 20, .6);
@@ -108,7 +109,7 @@ body.right #sidebar { left: auto; right: var(--m); }
 /* ------------------------------------------------------------ panels */
 .panel { background: rgba(0, 0, 0, .28); border: 1px solid var(--line); border-radius: 12px; padding: 10px; flex: none; transform-origin: top center; animation: panelin .45s var(--spring); }
 .panel[hidden] { display: none !important; }
-@keyframes panelin { from { opacity: 0; transform: translateY(-8px) scale(.94); } }
+@keyframes panelin { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 .sp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sp-site { display: flex; flex-direction: column; min-width: 0; }
 .sp-site b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -149,7 +150,7 @@ select option { background: #222; }
 
 /* ------------------------------------------------------------ views */
 #views { flex: 1; min-height: 0; position: relative; }
-.view { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; opacity: 0; pointer-events: none; transform: translateX(30px) scale(.97); transition: transform .5s var(--spring), opacity .2s; }
+.view { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; opacity: 0; pointer-events: none; transform: translateX(16px) scale(.985); transition: transform .4s var(--glide), opacity .2s; }
 .view.on { opacity: 1; pointer-events: auto; transform: none; }
 .view.left { transform: translateX(-30px) scale(.97); }
 .vhead { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 8px; font-size: 13px; }
@@ -179,7 +180,7 @@ select option { background: #222; }
 .tab:active { transform: scale(.97); transition-duration: .1s; }
 .tab.active { background: rgba(255, 255, 255, .14); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .tab.enter { animation: tabin .55s var(--spring); }
-@keyframes tabin { from { opacity: 0; transform: translateX(-16px) scale(.9); } }
+@keyframes tabin { from { opacity: 0; transform: translateX(-8px) scale(.97); } }
 .tab.leave { animation: tabout .22s ease-in forwards; }
 @keyframes tabout { to { opacity: 0; transform: translateX(-24px) scale(.9); height: 0; margin: 0; } }
 .tab.zzz .title, .tab.zzz .fav, .tab.zzz .letter { opacity: .5; }
@@ -218,7 +219,7 @@ body.close-always .tab .close { display: grid; }
 
 /* media cards */
 .media { border-radius: 14px; padding: 10px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); animation: popin .55s var(--spring); }
-@keyframes popin { from { opacity: 0; transform: scale(.85); } }
+@keyframes popin { from { opacity: 0; transform: scale(.94); } }
 .media .top { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .media .art { width: 46px; height: 46px; border-radius: 9px; flex: none; object-fit: cover; background: color-mix(in srgb, var(--accent) 35%, #222); display: grid; place-items: center; }
 .media.playing .art { animation: breathe 2.4s ease-in-out infinite; }
@@ -242,7 +243,7 @@ body.close-always .tab .close { display: grid; }
 .switcher button { position: relative; z-index: 1; height: 28px; display: grid; place-items: center; color: var(--muted); transition: color .2s, transform .35s var(--bounce); }
 .switcher button:active { transform: scale(.85); }
 .switcher button.on { color: var(--fg); }
-.switcher .pill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4); border-radius: 8px; background: rgba(255, 255, 255, .13); transition: transform .55s var(--spring); }
+.switcher .pill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4); border-radius: 8px; background: rgba(255, 255, 255, .13); transition: transform .4s var(--glide); }
 .badge { position: absolute; top: 3px; right: calc(50% - 14px); min-width: 7px; height: 7px; border-radius: 7px; background: var(--accent); display: none; }
 .badge.on { display: block; animation: popin .5s var(--spring); }
 .badge.pulse { animation: pulse 1.2s ease-in-out infinite; }
@@ -258,18 +259,24 @@ body.close-always .tab .close { display: grid; }
 /* ------------------------------------------------------------ collapsed: floating favicon strip */
 body.collapsed { --sidebar: 64px; }
 body.collapsed #sidebar { padding: 8px 4px; align-items: center; }
-body.collapsed .winctl, body.collapsed #back, body.collapsed #fwd, body.collapsed .urlwrap, body.collapsed #extActions,
-body.collapsed .panel, body.collapsed #wsTitle, body.collapsed .divider, body.collapsed .switcher,
+body.collapsed .winctl, body.collapsed #back, body.collapsed #fwd, body.collapsed #extActions,
+body.collapsed .panel, body.collapsed #wsTitle, body.collapsed .switcher,
 body.collapsed .wslist, body.collapsed #addWs, body.collapsed #themeBtn,
 body.collapsed .tab .title, body.collapsed .tab .close, body.collapsed .tab .audio, body.collapsed .newtab span { display: none !important; }
 body.collapsed .topbar { justify-content: center; padding: 0; width: 100%; }
 body.collapsed .nav { margin: 0; }
-body.collapsed .essentials { grid-template-columns: 1fr; width: 100%; }
-body.collapsed .ess { height: 40px; }
+/* Every row keeps the same height collapsed and hover-expanded, so the tabs never move
+   under the pointer when the card widens: the URL bar shrinks to its shield button, the
+   divider keeps its space, and Essentials stay hidden until the sidebar is pinned open. */
+body.collapsed .essentials, body.peek .essentials { display: none !important; }
+body.collapsed .urlwrap { width: 40px; padding: 3px; justify-content: center; }
+body.collapsed #url, body.collapsed #devBadge, body.collapsed #shieldCount { display: none; }
+body.collapsed .shield { width: 32px; padding: 0; justify-content: center; }
+body.collapsed .divider { visibility: hidden; }
 body.collapsed #views { width: 100%; }
 body.collapsed .view:not([data-view="tabs"]) { display: none; }
 body.collapsed .view[data-view="tabs"] { opacity: 1; pointer-events: auto; transform: none; align-items: center; }
-body.collapsed .wshead { padding: 4px 0; justify-content: center; }
+body.collapsed .wshead { padding: 4px 0 2px; justify-content: center; }
 body.collapsed .newtab { width: 40px; padding: 0; justify-content: center; gap: 0; }
 body.collapsed .tabs { width: 100%; align-items: center; }
 body.collapsed .tab { width: 40px; padding: 0; justify-content: center; }

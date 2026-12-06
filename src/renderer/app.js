@@ -57,6 +57,7 @@ function render() {
   const collapsed = !S.sidebar && !S.overlay;
   const cl = document.body.classList;
   cl.toggle('collapsed', collapsed);
+  cl.toggle('peek', !!S.overlay && !S.sidebar); // hover-expanded from the collapsed strip
   cl.toggle('right', S.sidebarRight);
   cl.toggle('hidden-mode', S.collapsedStyle === 'hidden');
   cl.toggle('no-winctl', !S.showWinControls);

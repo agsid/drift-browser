@@ -87,6 +87,28 @@
     .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 20px; background: rgba(255,255,255,.07); font-size: 12.5px; }
     .chip button { border: 0; background: none; color: var(--muted); padding: 0 4px; }
     .empty { color: var(--muted); font-size: 13px; }
+    .field { background: rgba(0,0,0,.3); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13px; outline: 0; }
+    .field:focus { border-color: var(--accent); }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .cls { display: flex; align-items: center; gap: 8px; }
+    .cls .field { flex: 1; min-width: 0; }
+    .cls input[type=color] { width: 26px; height: 26px; border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; }
+    .off { display: flex; align-items: center; gap: 8px; }
+    .off .field[type=text] { flex: 1; }
+    .pw { display: flex; align-items: center; gap: 10px; padding: 9px 18px; }
+    .pw + .pw { border-top: 1px solid var(--line); }
+    .pw img { width: 16px; height: 16px; border-radius: 4px; flex: none; }
+    .pw .who { flex: 1; min-width: 0; }
+    .pw .who b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pw .who small { color: var(--muted); font-size: 12.5px; font-family: ui-monospace, monospace; }
+    .pw .btn { padding: 5px 10px; font-size: 12px; }
+    .imp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .imp label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+    .note-line { font-size: 12.5px; color: var(--muted); }
+    [hidden] { display: none !important; }
+    .row .label { flex: 1; min-width: 0; }
+    .row select { flex: none; max-width: 300px; }
+    .imp { flex-wrap: nowrap; }
     kbd { font: 12px ui-monospace, monospace; background: rgba(255,255,255,.09); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; }
     .keys { display: grid; grid-template-columns: 1fr auto; gap: 0; }
     .keys div { padding: 10px 18px; border-top: 1px solid var(--line); }
@@ -107,6 +129,9 @@
     <a href="#performance"><span>⚡</span>Performance</a>
     <a href="#privacy"><span>🛡️</span>Privacy &amp; Shields</a>
     <a href="#search"><span>⌕</span>Search</a>
+    <a href="#school"><span>🎒</span>School</a>
+    <a href="#passwords"><span>🔑</span>Passwords</a>
+    <a href="#import"><span>⇩</span>Import data</a>
     <a href="#keys"><span>⌨</span>Shortcuts</a>
     <a href="#about"><span>ⓘ</span>About</a>
   </nav>
@@ -153,6 +178,17 @@
         <div class="row">
           <div class="label"><b>Media pill</b><small>A pill at the top of the page while something plays, with play/pause on hover. Toasts still show there when it's off.</small></div>
           <label class="switch"><input type="checkbox" data-key="islandMedia"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Buddy</b><small>A little ball with eyes at the top of the page that follows your cursor and shows the time. Hover it for the date, your next class and a focus timer. Click its face to make it talk.</small></div>
+          <label class="switch"><input type="checkbox" data-key="islandBuddy"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Stretch break reminders</b><small>The buddy reminds you to stand up, drink water or rest your eyes. Only counts time Drift is in front.</small></div>
+          <select id="breakEvery">
+            <option value="0">Off</option><option value="20">Every 20 min</option><option value="30">Every 30 min</option>
+            <option value="40">Every 40 min</option><option value="60">Every hour</option>
+          </select>
         </div>
       </div>
     </section>
@@ -294,6 +330,75 @@
       </div>
     </section>
 
+    <section id="school">
+      <h2>School</h2>
+      <p class="sub">Your class schedule on the new tab page: which class is on, how long is left, and the rest of the day.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Show my school schedule</b><small id="schoolNow">On the new tab page.</small></div>
+          <label class="switch"><input type="checkbox" data-key="school"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="label"><b>Schedule</b><small id="schoolSrcNote"></small></div>
+          <select id="schoolSource">
+            <option value="app">School Schedule app (live)</option>
+            <option value="wilton">Wilton High School (Drift's copy)</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label"><b>Countdown in the island</b><small>A small pill at the top of the page during class, when nothing is playing.</small></div>
+          <label class="switch"><input type="checkbox" data-key="schoolIsland"><span></span></label>
+        </div>
+        <div class="row" id="todayRow">
+          <div class="label"><b>Today is…</b><small>If the letter day is wrong (snow day, assembly), set today's and the rest of the rotation follows.</small></div>
+          <div class="seg" id="todaySeg"></div>
+        </div>
+        <div class="row col" id="classesRow">
+          <div class="label"><b>Classes</b><small>Name each block and pick its color.</small></div>
+          <div class="grid2" id="classList"></div>
+        </div>
+        <div class="row col" id="daysOffRow">
+          <div class="label"><b>Days off</b><small>Holidays and breaks, so the letter days skip them.</small></div>
+          <div id="offList" style="display:grid;gap:6px"></div>
+          <div class="off">
+            <input class="field" type="date" id="offStart"><span class="empty">to</span><input class="field" type="date" id="offEnd">
+            <input class="field" type="text" id="offName" placeholder="Name (optional)" maxlength="40">
+            <button class="btn" id="offAdd">Add</button>
+          </div>
+        </div>
+        <div class="row" id="resyncRow">
+          <div class="label"><b>Start over from this computer</b><small>Replace Drift's copy with the School Schedule app's data (or the built-in Wilton schedule if the app isn't installed).</small></div>
+          <button class="btn" id="schoolResync">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="passwords">
+      <h2>Passwords</h2>
+      <p class="sub" id="pwSub">Drift offers to save a password when you sign in, and to fill it next time. Passwords are locked with your system keyring.</p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Offer to save and fill passwords</b><small>Fill from the island, or right-click a login box → Fill Saved Login. Right-click a password box → Suggest Strong Password.</small></div>
+          <label class="switch"><input type="checkbox" data-key="passwordsOffer"><span></span></label>
+        </div>
+        <div class="row">
+          <input class="field" id="pwSearch" placeholder="Search saved passwords" style="flex:1">
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="pwImport">Import CSV</button>
+            <button class="btn" id="pwExport">Export</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="pwList" style="margin-top:10px"></div>
+    </section>
+
+    <section id="import">
+      <h2>Import data</h2>
+      <p class="sub">Bring over history and bookmarks from other browsers on this computer. Your old bookmarks bar becomes Essentials; all bookmarks are searchable with Ctrl+T.</p>
+      <div class="card" id="impList"></div>
+      <p class="note-line" style="margin-top:10px">Passwords: export them from the other browser as a CSV file (Brave/Chrome: Settings → Passwords → Export; Firefox/Zen: about:logins → ⋯ → Export), then use <b>Import CSV</b> under Passwords and delete the file.</p>
+    </section>
+
     <section id="keys">
       <h2>Shortcuts</h2>
       <p class="sub">&nbsp;</p>
@@ -433,6 +538,7 @@
       sel.value = s.search;
 
       $('#unloadAfter').value = String(s.unloadAfter);
+      $('#breakEvery').value = String(s.breakEvery ?? 40);
       renderExtensions();
       $('#version').textContent = `Version ${I.version} · Electron ${I.electron} · Chromium ${I.chrome}`;
     }
@@ -448,6 +554,7 @@
     }));
     $('#engine').onchange = (e) => set('search', e.target.value);
     $('#unloadAfter').onchange = (e) => set('unloadAfter', Number(e.target.value));
+    $('#breakEvery').onchange = (e) => set('breakEvery', Number(e.target.value));
     $('#getExt').onclick = () => api.openWebStore();
     $('#clearHistory').onclick = async () => { if (confirm('Clear all browsing history?')) { await api.clearHistory(); } };
     async function renderExtensions() {
@@ -499,7 +606,156 @@
       links.forEach((a) => a.classList.toggle('on', a === cur));
     });
 
-    async function refresh() { I = await api.get(); if (I) render(); }
+    // ---------------------------------------------------------- school
+    let SC = null;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    async function renderSchool(info) {
+      SC = info || await api.school();
+      if (!SC) return;
+      const on = I?.settings?.school;
+      $('#schoolSource').value = I?.settings?.schoolSource || 'wilton';
+      $('#schoolSource').querySelector('[value=app]').disabled = !SC.appFound;
+      $('#schoolSrcNote').textContent = SC.editable
+        ? 'Drift\'s own copy of the Wilton bell schedule. Edit it below.'
+        : SC.appFound ? 'Read from the School Schedule app on this computer, and kept in sync. Edit classes and days off in that app.' : 'The School Schedule app isn\'t installed.';
+      const st = SC.state;
+      const fmt = (sec) => { const m = Math.ceil(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; };
+      $('#schoolNow').textContent = !on ? 'On the new tab page.'
+        : !st ? 'Couldn\'t read the schedule.'
+          : st.state === 'in' ? `Now: ${st.current.name}, ${fmt(st.seconds)} left (${st.dayLabel} day)`
+            : st.state === 'between' ? `${st.next.name} starts in ${fmt(st.seconds)} (${st.dayLabel} day)`
+              : st.state === 'before' ? `Today is ${st.dayLabel} day. ${st.next.name} first.`
+                : st.nextDate ? `No class now. Next school day: ${new Date(`${st.nextDate}T00:00`).toLocaleDateString([], { weekday: 'long' })}${st.nextLabel ? ` (${st.nextLabel})` : ''}.` : 'No class now.';
+      for (const id of ['#todayRow', '#classesRow', '#daysOffRow', '#resyncRow']) $(id).hidden = !on || !SC.editable;
+      $('#schoolSource').closest('.row').hidden = !on;
+      $('[data-key=schoolIsland]').closest('.row').hidden = !on;
+      if (!on || !SC.editable) return;
+
+      const seg = $('#todaySeg');
+      seg.replaceChildren();
+      for (const L of SC.school.dayLabels) {
+        const b = el('button', st?.dayLabel === L ? 'on' : '', L);
+        b.onclick = async () => renderSchool(await api.schoolEdit({ today: L }));
+        seg.append(b);
+      }
+      const list = $('#classList');
+      if (!list.contains(document.activeElement)) {
+        list.replaceChildren();
+        for (const c of SC.classes) {
+          const row = el('div', 'cls');
+          const col = el('input'); col.type = 'color'; col.value = c.colorHex || '#888888';
+          col.onchange = async () => renderSchool(await api.schoolEdit({ classes: [{ key: c.key, colorHex: col.value }] }));
+          const name = el('input', 'field'); name.value = c.name; name.maxLength = 40; name.placeholder = c.key;
+          name.onchange = async () => { await api.schoolEdit({ classes: [{ key: c.key, name: name.value }] }); };
+          name.onkeydown = (e) => { if (e.key === 'Enter') name.blur(); };
+          row.append(col, name);
+          list.append(row);
+        }
+      }
+      const offs = $('#offList');
+      offs.replaceChildren();
+      const days = SC.school.daysOff || [];
+      if (!days.length) offs.append(el('span', 'empty', 'None yet.'));
+      days.forEach((r, i) => {
+        const row = el('div', 'off');
+        const when = r.end && r.end !== r.start ? `${r.start} → ${r.end}` : r.start;
+        row.append(el('span', '', `${when}${r.name ? ` · ${r.name}` : ''}`));
+        const x = el('button', 'btn danger', 'Remove');
+        x.style.marginLeft = 'auto';
+        x.onclick = async () => renderSchool(await api.schoolEdit({ daysOff: days.filter((_, j) => j !== i) }));
+        row.append(x);
+        offs.append(row);
+      });
+    }
+    $('#schoolSource').onchange = async (e) => { await set('schoolSource', e.target.value); renderSchool(); };
+    $('#offAdd').onclick = async () => {
+      const start = $('#offStart').value;
+      if (!start) return;
+      const end = $('#offEnd').value || start;
+      const daysOff = [...(SC?.school?.daysOff || []), { start, end, name: $('#offName').value }];
+      renderSchool(await api.schoolEdit({ daysOff }));
+      $('#offStart').value = $('#offEnd').value = $('#offName').value = '';
+    };
+    $('#schoolResync').onclick = async () => { if (confirm('Replace Drift\'s copy of your schedule (class names, days off) with the data on this computer?')) renderSchool(await api.schoolResync()); };
+
+    // ---------------------------------------------------------- passwords
+    let PW = null;
+    async function renderPasswords(data) {
+      PW = data || await api.passwords();
+      const box = $('#pwList');
+      box.replaceChildren();
+      if (!PW) return;
+      if (!PW.available) { box.append(Object.assign(el('div', 'row'), { innerHTML: '' })); box.firstChild.append(el('span', 'empty', PW.reason)); return; }
+      const q = $('#pwSearch').value.toLowerCase().trim();
+      const list = PW.list.filter((c) => !q || c.origin.toLowerCase().includes(q) || c.username.toLowerCase().includes(q));
+      if (!list.length) { const r = el('div', 'row'); r.append(el('span', 'empty', PW.list.length ? 'No matches.' : 'No saved passwords yet. Sign in to a site and Drift will offer to save it.')); box.append(r); return; }
+      for (const c of list) {
+        const host = new URL(c.origin).host;
+        const row = el('div', 'pw');
+        const who = el('div', 'who');
+        who.append(el('b', '', host));
+        const sm = el('small', '', c.username || '(no username)');
+        who.append(sm);
+        const reveal = el('button', 'btn', 'Show');
+        let shown = false;
+        reveal.onclick = async () => {
+          shown = !shown;
+          sm.textContent = shown ? `${c.username || '(no username)'}  ·  ${await api.passwordReveal(c.id)}` : (c.username || '(no username)');
+          reveal.textContent = shown ? 'Hide' : 'Show';
+        };
+        const copy = el('button', 'btn', 'Copy');
+        copy.onclick = () => api.passwordCopy(c.id);
+        const del = el('button', 'btn danger', 'Delete');
+        del.onclick = async () => { if (confirm(`Delete the saved password for ${c.username || host}?`)) renderPasswords(await api.passwordDelete(c.id)); };
+        row.append(who, reveal, copy, del);
+        box.append(row);
+      }
+    }
+    $('#pwSearch').oninput = () => renderPasswords(PW);
+    $('#pwImport').onclick = async () => {
+      const r = await api.passwordsImport();
+      if (!r) return;
+      if (r.error) api.toast({ type: 'error', title: r.error });
+      else if (r.result) api.toast({ type: 'success', title: `Imported ${r.result.added} new, ${r.result.updated} updated` });
+      renderPasswords(r);
+    };
+    $('#pwExport').onclick = async () => {
+      if (confirm('Export saved passwords to an unencrypted CSV file? Anyone who gets the file can read them.')) api.passwordsExport();
+    };
+
+    // ---------------------------------------------------------- import
+    async function renderImport() {
+      const box = $('#impList');
+      const list = await api.browsers();
+      box.replaceChildren();
+      if (!list?.length) { const r = el('div', 'row'); r.append(el('span', 'empty', 'No other browsers found on this computer.')); box.append(r); return; }
+      for (const p of list) {
+        const row = el('div', 'row');
+        const label = el('div', 'label');
+        label.append(el('b', '', p.browser), el('small', '', p.profile));
+        const ctl = el('div', 'imp');
+        const mk = (txt) => { const l = el('label'); const c = el('input'); c.type = 'checkbox'; c.checked = true; l.append(c, txt); return [l, c]; };
+        const [lh, ch] = mk('History');
+        const [lb, cb] = mk('Bookmarks');
+        const go = el('button', 'btn accent', 'Import');
+        go.onclick = async () => {
+          go.disabled = true; go.textContent = 'Importing…';
+          const r = await api.importFrom(p.id, { history: ch.checked, bookmarks: cb.checked });
+          go.disabled = false; go.textContent = 'Import';
+          if (!r?.ok) { api.toast({ type: 'error', title: r?.error || 'Import failed' }); return; }
+          const bits = [];
+          if (ch.checked) bits.push(`${r.history} history`);
+          if (cb.checked) bits.push(`${r.bookmarks} bookmarks`, `${r.essentials} Essentials`);
+          api.toast({ type: 'success', title: `${p.browser}: imported ${bits.join(', ')}` });
+        };
+        ctl.append(lh, lb, go);
+        row.append(label, ctl);
+        box.append(row);
+      }
+    }
+
+    async function refresh() { I = await api.get(); if (I) { render(); renderSchool(); renderPasswords(); } }
+    renderImport();
     refresh();
     // pick up changes made from the sidebar (e.g. workspace color, Ctrl+B)
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

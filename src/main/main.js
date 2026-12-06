@@ -4,6 +4,9 @@ const {
   app, BaseWindow, WebContentsView, ipcMain, session, Menu, clipboard,
   protocol, net, shell, dialog, nativeTheme, nativeImage, ClipboardItem,
 } = require('electron');
+const school = require('./school');
+const passwords = require('./passwords');
+const importer = require('./importer');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -19,8 +22,13 @@ const { installChromeWebStore, uninstallExtension } = require('electron-chrome-w
 
 app.setName('Drift');
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-// Don't prompt for the GNOME/KDE keyring on startup.
-app.commandLine.appendSwitch('password-store', 'basic');
+// Saved passwords and cookies are locked with the system keyring, so the keyring may ask
+// to be unlocked once per login. Chromium only picks the keyring by itself on GNOME/KDE;
+// on other desktops (Hyprland, Sway…) it would quietly fall back to a fixed key, so the
+// Secret Service (GNOME Keyring, KeePassXC, KWallet 6) is asked for by name.
+if (process.platform === 'linux' && !app.commandLine.hasSwitch('password-store')) {
+  app.commandLine.appendSwitch('password-store', 'gnome-libsecret');
+}
 protocol.registerSchemesAsPrivileged([
   { scheme: 'drift', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
@@ -89,6 +97,7 @@ let quitting = false;
 let ui = null;
 const tabs = new Map();          // id -> tab
 const wcToTab = new Map();       // webContents id -> tab
+const tabOf = (wc) => wcToTab.get(wc.id);
 let order = [];                  // tab ids, display order
 let nextId = 1;
 let activeId = null;
@@ -108,6 +117,8 @@ let settings = {
   blockAds: true, blockCookies: true, stripParams: true, gpc: true,
   // performance / dev
   unloadAfter: 30, devRing: true, suggestions: true, islandMedia: true,
+  school: fs.existsSync(school.appDataFile()), schoolSource: fs.existsSync(school.appDataFile()) ? 'app' : 'wilton', schoolIsland: true,
+  passwordsOffer: true, islandBuddy: true, breakEvery: 40,
 };
 const isColor = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const isBool = (v) => typeof v === 'boolean';
@@ -120,6 +131,8 @@ const SCHEMA = {
   closeButton: oneOf('hover', 'always'), newTabPosition: oneOf('end', 'next'),
   blockAds: isBool, blockCookies: isBool, stripParams: isBool, gpc: isBool,
   unloadAfter: oneOf(0, 10, 30, 60, 120), devRing: isBool, suggestions: isBool, islandMedia: isBool,
+  school: isBool, schoolSource: oneOf('app', 'wilton'), schoolIsland: isBool, passwordsOffer: isBool,
+  islandBuddy: isBool, breakEvery: oneOf(0, 20, 30, 40, 60),
 };
 let extensions = null;
 let overlay = false;   // collapsed sidebar temporarily expanded over the page
@@ -579,8 +592,8 @@ function animateLayout() {
   const to = sidebarSpace();
   if (from == null || from === to) { layout(); return; }
   const start = Date.now();
-  const D = 220;
-  const ease = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+  const D = 240;
+  const ease = (x) => 1 - (1 - x) ** 3; // ease-out, no overshoot (the page edge shouldn't wobble)
   animTimer = setInterval(() => {
     const k = Math.min(1, (Date.now() - start) / D);
     sbAnim = Math.round(from + (to - from) * ease(k));
@@ -685,6 +698,7 @@ function restoreState() {
   if (data?.settings) {
     const { shieldsOff: off, ...rest } = data.settings;
     settings = { ...settings, ...rest };
+    if (!('islandBuddy' in rest)) settings.schoolIsland = true; // class pill is on by default since the buddy
     shieldsOff = new Set(off || []);
   }
   applyTheme();
@@ -882,6 +896,16 @@ async function paletteQuery(q) {
     if (results.length > 6) break;
   }
   const seen = new Set();
+  if (ql) {
+    let n = 0;
+    for (const b of bookmarks) {
+      if (n >= 4) break;
+      if (!(b.title.toLowerCase().includes(ql) || b.url.toLowerCase().includes(ql))) continue;
+      if ([...tabs.values()].some((t) => t.url === b.url)) continue;
+      seen.add(b.url); n++;
+      results.push({ type: 'url', value: b.url, title: b.title, url: b.url, favicon: null, hint: 'Bookmark' });
+    }
+  }
   for (const h of queryHistory(q)) {
     if (seen.has(h.url) || [...tabs.values()].some((t) => t.url === h.url)) continue;
     seen.add(h.url);
@@ -889,6 +913,216 @@ async function paletteQuery(q) {
     if (seen.size >= 5) break;
   }
   return results;
+}
+
+// ---------------------------------------------------------------- school schedule
+// Source "app": the School Schedule app's own data file, read live (re-read when it changes).
+// Source "wilton": Drift's own copy, started from the app's data on this computer when it's
+// installed, otherwise from the built-in Wilton bell schedule. Only Drift's copy is edited here.
+const SCHOOL_FILE = path.join(USER, 'school.json');
+let schoolCache = { key: '', data: null };
+function schoolFile() {
+  return settings.schoolSource === 'app' && fs.existsSync(school.appDataFile()) ? school.appDataFile() : SCHOOL_FILE;
+}
+function schoolData() {
+  const file = schoolFile();
+  let mtime = 0;
+  try { mtime = fs.statSync(file).mtimeMs; } catch { /* not there yet */ }
+  const key = `${file}:${mtime}`;
+  if (schoolCache.key !== key) {
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* missing or unreadable */ }
+    if (!raw && file === SCHOOL_FILE) raw = seedSchool();
+    schoolCache = { key, data: school.normalize(raw) };
+  }
+  return schoolCache.data;
+}
+function seedSchool() {
+  let raw = null;
+  try { raw = JSON.parse(fs.readFileSync(school.appDataFile(), 'utf8')); } catch { /* app not installed */ }
+  raw = school.normalize(raw || school.wilton());
+  writeSchool(raw);
+  return raw;
+}
+function writeSchool(data) {
+  fs.mkdirSync(USER, { recursive: true });
+  fs.writeFileSync(SCHOOL_FILE, JSON.stringify(data, null, 2));
+  schoolCache.key = '';
+}
+function schoolState() {
+  if (!settings.school) return null;
+  try { return school.nowState(schoolData()); } catch (e) { dlog('[school]', e); return null; }
+}
+// The settings page's editor: class names/colors, days off, and "today is…" (Drift's copy only).
+function schoolEdit(a) {
+  if (settings.schoolSource !== 'wilton') return false;
+  const d = schoolData();
+  const data = JSON.parse(JSON.stringify(d));
+  if (Array.isArray(a.classes)) {
+    for (const c of a.classes) {
+      const cur = data.classes.find((x) => x.key === c.key);
+      if (!cur) continue;
+      if (typeof c.name === 'string' && c.name.trim()) cur.name = c.name.trim().slice(0, 40);
+      if (isColor(c.colorHex)) cur.colorHex = c.colorHex;
+    }
+  }
+  if (Array.isArray(a.daysOff)) {
+    data.school.daysOff = a.daysOff
+      .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(r.start) && (!r.end || /^\d{4}-\d{2}-\d{2}$/.test(r.end)))
+      .map((r) => ({ start: r.start, end: r.end && r.end >= r.start ? r.end : r.start, name: String(r.name || '').slice(0, 40) }))
+      .slice(0, 200);
+  }
+  if (typeof a.today === 'string') {
+    const n = (data.school.dayLabels || []).indexOf(a.today) + 1;
+    if (n > 0) data.school.dayMap = { ...(data.school.dayMap || {}), [school.iso(new Date())]: n };
+  }
+  writeSchool(data);
+  pushSchool();
+  return true;
+}
+function schoolInfo() {
+  const appFile = school.appDataFile();
+  const data = (() => { try { return schoolData(); } catch { return null; } })();
+  return {
+    appFound: fs.existsSync(appFile), appFile, file: schoolFile(),
+    editable: settings.schoolSource === 'wilton',
+    school: data && { name: data.school.name, dayLabels: data.school.dayLabels || [], daysOff: data.school.daysOff || [] },
+    classes: data ? data.classes : [],
+    state: schoolState(),
+  };
+}
+let schoolKey = '';
+const clockOf = (min) => { const h = Math.floor(min / 60); return `${((h + 11) % 12) + 1}:${String(min % 60).padStart(2, '0')}`; };
+// One line about school for the buddy's home card.
+function schoolSummary(st) {
+  if (!st) return null;
+  const day = st.dayLabel ? `${st.dayLabel} day` : '';
+  if (st.state === 'in') return `${st.current?.name || 'Class'} until ${clockOf(st.current.end)}${st.next ? ` · then ${st.next.name}` : ' · last class!'}`;
+  if (st.state === 'between') return `${st.next?.name || 'Class'} starts at ${clockOf(st.next.start)}`;
+  if (st.state === 'before') return `${day ? `${day} · ` : ''}school starts at ${clockOf(st.next.start)} with ${st.next.name}`;
+  if (!st.nextDate) return st.state === 'after' ? 'School\'s done for today 🎉' : 'No school today';
+  const nd = new Date(`${st.nextDate}T00:00`);
+  const tomorrow = school.iso(new Date(Date.now() + 864e5)) === st.nextDate;
+  const when = tomorrow ? 'Tomorrow' : nd.toLocaleDateString('en-US', { weekday: 'long' });
+  return `${st.state === 'after' ? 'School\'s done for today 🎉' : 'No school today'} · ${when} is ${st.nextLabel ? `a ${st.nextLabel} day` : 'a school day'}`;
+}
+async function pushSchool() {
+  const st = schoolState();
+  const pill = st && settings.schoolIsland && ['in', 'between'].includes(st.state)
+    ? { state: st.state, name: (st.state === 'in' ? st.current?.name : st.next?.name) || 'Class', next: st.next?.name || null, seconds: st.seconds, progress: st.progress, dayLabel: st.dayLabel, color: (st.state === 'in' ? st.current?.color : st.next?.color) || null }
+    : null;
+  const out = st ? { pill, summary: schoolSummary(st), color: (st.current || st.next || st.nextFirst)?.color || null } : null;
+  const key = JSON.stringify(out && { ...out, pill: pill && { ...pill, seconds: Math.floor(pill.seconds / 30), progress: 0 } });
+  if (key === schoolKey) return;
+  schoolKey = key;
+  if (!island) return;
+  await ensureIsland();
+  island.webContents.send('school', out && { ...out, pill: pill && { ...pill, at: Date.now() } });
+}
+setInterval(pushSchool, 15000);
+
+// ---------------------------------------------------------------- bookmarks (imported)
+const BOOKMARKS_FILE = path.join(USER, 'bookmarks.json');
+let bookmarks = [];
+try { bookmarks = JSON.parse(fs.readFileSync(BOOKMARKS_FILE, 'utf8')); } catch { /* none yet */ }
+function saveBookmarks() { try { fs.writeFileSync(BOOKMARKS_FILE, JSON.stringify(bookmarks)); } catch { /* ignore */ } }
+
+// ---------------------------------------------------------------- import from other browsers
+function importFrom(id, what) {
+  const p = importer.detect().find((x) => x.id === id);
+  if (!p) throw new Error('That browser profile wasn\'t found.');
+  const res = { history: 0, bookmarks: 0, essentials: 0 };
+  if (what.history) {
+    const have = new Map(history.map((h) => [h.url, h]));
+    for (const h of importer.history(p)) {
+      const cur = have.get(h.url);
+      if (cur) { if (h.time > cur.time) cur.time = h.time; continue; }
+      const e = { url: h.url, title: h.title, favicon: null, time: h.time };
+      history.push(e); have.set(h.url, e); res.history++;
+    }
+    history.sort((a, b) => b.time - a.time);
+    if (history.length > 5000) history.length = 5000;
+    saveHistory();
+  }
+  if (what.bookmarks) {
+    const have = new Set(bookmarks.map((b) => b.url));
+    const bm = importer.bookmarks(p);
+    for (const b of bm) {
+      if (have.has(b.url)) continue;
+      have.add(b.url);
+      bookmarks.push({ url: b.url, title: b.title, folder: b.folder || '', from: p.browser });
+      res.bookmarks++;
+    }
+    saveBookmarks();
+    // The old bookmarks bar becomes Essentials (pinned, loaded when clicked).
+    const pinned = new Set([...tabs.values()].filter((t) => t.pinned).map((t) => t.url));
+    for (const b of bm.filter((x) => x.bar).slice(0, 24)) {
+      if (pinned.has(b.url)) continue;
+      pinned.add(b.url);
+      createTab({ url: b.url, title: b.title, pinned: true, activate: false, lazy: true });
+      res.essentials++;
+    }
+    push(); save();
+  }
+  return res;
+}
+
+// ---------------------------------------------------------------- passwords
+passwords.init(path.join(USER, 'passwords.vault'));
+// Offers waiting for a click in the island: where they came from, checked again on use.
+let keyringWarned = false;
+function pwAvailable() {
+  const why = passwords.unavailableReason();
+  if (why && !keyringWarned) { keyringWarned = true; toast({ type: 'warning', title: 'Passwords can\'t be saved', description: why, duration: 6000 }); }
+  return !why;
+}
+function fillFrame(frame, origin, cred) {
+  if (!frame || frame.isDestroyed?.() || frame.origin !== origin) return;
+  passwords.touch(cred.id);
+  frame.send('pw:fill', { username: cred.username, password: cred.password });
+}
+function offerFill(frame) {
+  const origin = passwords.originOf(frame.origin);
+  if (!origin || !settings.passwordsOffer || passwords.unavailableReason()) return;
+  let creds;
+  try { creds = passwords.forOrigin(origin); } catch (e) { dlog('[passwords] unlock failed'); return; }
+  if (!creds.length) return;
+  const host = new URL(origin).host;
+  if (creds.length === 1) {
+    const c = creds[0];
+    toast({ type: 'info', title: `Sign in as ${c.username || 'saved login'}?`, description: `Saved password for ${host}`, duration: 8000, lock: true, button: { title: 'Fill', onClick: () => fillFrame(frame, origin, passwords.get(c.id)) } });
+  } else {
+    toast({
+      type: 'info', title: `${creds.length} saved logins for ${host}`, description: 'Choose one to fill', duration: 8000, lock: true,
+      button: { title: 'Choose', onClick: () => Menu.buildFromTemplate(creds.map((c) => ({ label: c.username || '(no username)', click: () => fillFrame(frame, origin, passwords.get(c.id)) }))).popup({ window: win }) },
+    });
+  }
+}
+function offerSave(frame, username, password) {
+  const origin = passwords.originOf(frame.origin);
+  if (!origin || !password || !settings.passwordsOffer || !pwAvailable()) return;
+  let kind;
+  try { kind = passwords.compare(origin, username, password); } catch (e) { dlog('[passwords] unlock failed'); return; }
+  if (kind === 'same') return;
+  const host = new URL(origin).host;
+  toast({
+    type: 'info', lock: true, duration: 12000,
+    title: kind === 'update' ? 'Update saved password?' : 'Save password?',
+    description: `${username || 'No username'} · ${host}`,
+    button: {
+      title: kind === 'update' ? 'Update' : 'Save',
+      onClick: () => {
+        try { passwords.upsert(origin, username, password); toast({ type: 'success', title: kind === 'update' ? 'Password updated' : 'Password saved', description: host, lock: true }); }
+        catch (e) { toast({ type: 'error', title: 'Couldn\'t save the password', description: e.message }); }
+      },
+    },
+  });
+}
+// Copy a password, then clear it from the clipboard after 30 s (if it's still there).
+function copySecret(secret, title) {
+  clipboard.writeText(secret);
+  toast({ type: 'success', title, description: 'Clears from the clipboard in 30 seconds', lock: true });
+  setTimeout(() => { if (clipboard.readText() === secret) clipboard.writeText(''); }, 30000);
 }
 
 // ---------------------------------------------------------------- island (top center)
@@ -907,9 +1141,50 @@ function ensureIsland() {
     island.setBackgroundColor('#00000000');
     island.setVisible(false);
     islandReady = new Promise((r) => island.webContents.once('did-finish-load', r));
+    island.webContents.on('did-finish-load', () => { pushIslandConfig(); schoolKey = ''; pushSchool(); });
     island.webContents.loadFile(page('island/island.html'));
   }
   return islandReady;
+}
+// What the island needs to know about settings: the buddy, and when the next stretch break is.
+let breakAt = 0;        // when the next "time to stretch" note is due (focused time only)
+let lastFocusTick = Date.now();
+function pushIslandConfig() {
+  if (!island) return;
+  island.webContents.send('config', { buddy: settings.islandBuddy, breakAt: settings.breakEvery ? breakAt : 0 });
+}
+// Count only the minutes Drift is in front; a break note when they add up.
+const BREAK_LINES = [
+  ['Stretch break! 🙆', 'Stand up, reach for the sky and wiggle your fingers.'],
+  ['Eyes need a rest 👀', 'Look at something far away for 20 seconds.'],
+  ['Water time 💧', 'Grab a sip of water and come right back.'],
+  ['Shake it out! 🕺', 'Roll your shoulders and take three deep breaths.'],
+];
+setInterval(() => {
+  const now = Date.now();
+  const gap = now - lastFocusTick;
+  lastFocusTick = now;
+  if (!settings.breakEvery || !win || win.isDestroyed()) { breakAt = 0; return; }
+  if (!win.isFocused()) { if (breakAt) breakAt += gap; return; } // paused while away
+  if (!breakAt || gap > 5 * 60000) { breakAt = now + settings.breakEvery * 60000; pushIslandConfig(); return; }
+  if (now >= breakAt) {
+    const [title, description] = BREAK_LINES[Math.floor(Math.random() * BREAK_LINES.length)];
+    toast({ type: 'info', title, description, duration: 10000 });
+    breakAt = now + settings.breakEvery * 60000;
+    pushIslandConfig();
+  }
+}, 30000);
+// The page's pointer, for the buddy's eyes: in island coordinates, a few times a second at most.
+let lastPointer = 0;
+function relayPointer(view, x, y) {
+  if (!island?.getVisible() || !view || !settings.islandBuddy) return;
+  const now = Date.now();
+  if (now - lastPointer < 30) return;
+  lastPointer = now;
+  const vb = view.getBounds();
+  const ib = island.getBounds();
+  const z = view.webContents.getZoomFactor?.() || 1;
+  island.webContents.send('pointer', vb.x + x * z - ib.x, vb.y + y * z - ib.y);
 }
 function placeIsland() {
   if (!island || !win) return;
@@ -924,13 +1199,13 @@ function placeIsland() {
   island.setVisible(show);
 }
 function raiseIsland() { if (island?.getVisible()) win.contentView.addChildView(island); }
-const TOAST_SIZE = { w: 440, h: 260 };
+const TOAST_SIZE = { w: 380, h: 200 };
 async function toast(t) {
   if (!win || win.isDestroyed()) return;
   await ensureIsland();
   // Make room first: sileo measures and animates the toast as it mounts, which needs a
   // visible view of full size (the renderer keeps this size until the toasts are gone).
-  if (islandSize.w < TOAST_SIZE.w || islandSize.h < TOAST_SIZE.h) {
+  if (!islandSize.w) {
     islandSize = { ...TOAST_SIZE };
     placeIsland();
     await new Promise((r) => setTimeout(r, 50));
@@ -1220,6 +1495,17 @@ function pageMenu(t, p) {
       { label: 'Cut', click: () => wc.cut() }, { label: 'Copy', click: () => wc.copy() },
       { label: 'Paste', click: () => wc.paste() }, { label: 'Select All', click: () => wc.selectAll() }, sep,
     );
+    // Passwords: fill a saved login for this frame's site, or make up a strong password.
+    const frame = p.frame;
+    const origin = frame && passwords.originOf(frame.origin);
+    const isPw = p.formControlType === 'input-password' || p.inputFieldType === 'password';
+    if (origin && !passwords.unavailableReason()) {
+      let creds = [];
+      try { creds = passwords.forOrigin(origin); } catch { /* keyring locked */ }
+      if (creds.length) items.push({ label: 'Fill Saved Login', submenu: creds.map((c) => ({ label: c.username || '(no username)', click: () => fillFrame(frame, origin, passwords.get(c.id)) })) });
+      if (isPw) items.push({ label: 'Suggest Strong Password', click: () => wc.insertText(passwords.generate()) });
+      if (creds.length || isPw) items.push(sep);
+    }
   } else if (p.selectionText) {
     const q = p.selectionText.trim();
     items.push(
@@ -1308,6 +1594,8 @@ function setSetting(key, value) {
   applyTheme(); layout(); push(); save();
   if (key === 'devRing') for (const t of tabs.values()) applyDevGlow(t);
   if (key === 'islandMedia') islandMedia();
+  if (key === 'islandBuddy' || key === 'breakEvery') { if (key === 'breakEvery') breakAt = 0; ensureIsland().then(pushIslandConfig); }
+  if (key === 'schoolIsland' || key === 'school') { schoolKey = ''; pushSchool(); }
   // Privacy changes take effect on the current page right away.
   if (['blockAds', 'blockCookies', 'stripParams', 'gpc'].includes(key) && prev !== value) {
     const wc = activeWc();
@@ -1486,6 +1774,18 @@ function setupIpc() {
     toast({ type: 'info', title: 'Media pill hidden', description: 'Turn it back on in Settings', button: { title: 'Undo', onClick: () => setSetting('islandMedia', true) } });
   });
   ipcMain.on('island:screenshot', (e) => { if (fromIsland(e)) startSnip(); });
+  ipcMain.on('island:hideBuddy', (e) => {
+    if (!fromIsland(e)) return;
+    setSetting('islandBuddy', false);
+    toast({ type: 'info', title: 'Buddy hidden', description: 'Bring it back in Settings › Look & Feel', button: { title: 'Undo', onClick: () => setSetting('islandBuddy', true) } });
+  });
+  // the pointer over a tab or the browser chrome, for the buddy's eyes
+  ipcMain.on('drift:pointer', (e, x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (ui && e.sender === ui.webContents) return relayPointer(ui, x, y);
+    const t = tabOf(e.sender);
+    if (t && e.senderFrame === e.sender.mainFrame) relayPointer(t.view, x, y);
+  });
   ipcMain.on('snip:done', async (e, r) => {
     if (!snip || e.sender !== snip.webContents) return;
     endSnip();
@@ -1582,8 +1882,60 @@ function setupIpc() {
   const fromNewtab = (e) => e.sender.getURL().startsWith('drift://');
   ipcMain.on('newtab:navigate', (e, text) => { if (fromNewtab(e)) { const url = toUrl(text); if (url) e.sender.loadURL(url); } });
   ipcMain.handle('newtab:info', (e) => (fromNewtab(e)
-    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg }
+    ? { totalBlocked: settings.totalBlocked, search: SEARCH[settings.search].name, ws: workspaces.find((w) => w.id === activeWs), bg: settings.bg, school: schoolState() }
     : null));
+  ipcMain.handle('newtab:school', (e) => (fromNewtab(e) ? schoolState() : null));
+
+  // School schedule (settings page).
+  ipcMain.handle('settings:school', (e) => (fromSettings(e) ? schoolInfo() : null));
+  ipcMain.handle('settings:schoolEdit', (e, a) => (fromSettings(e) && a && typeof a === 'object' && schoolEdit(a) ? schoolInfo() : null));
+  ipcMain.handle('settings:schoolResync', (e) => {
+    if (!fromSettings(e)) return null;
+    fs.rmSync(SCHOOL_FILE, { force: true });
+    schoolCache.key = '';
+    seedSchool();
+    pushSchool();
+    return schoolInfo();
+  });
+
+  // Import from other browsers.
+  ipcMain.handle('settings:browsers', (e) => (fromSettings(e) ? importer.detect().map(({ id, browser, profile }) => ({ id, browser, profile })) : null));
+  ipcMain.handle('settings:import', (e, id, what) => {
+    if (!fromSettings(e) || typeof id !== 'string' || !what) return null;
+    try {
+      const r = importFrom(id, { history: !!what.history, bookmarks: !!what.bookmarks });
+      return { ok: true, ...r };
+    } catch (err) { dlog('[import] failed', err.message); return { ok: false, error: err.message }; }
+  });
+
+  // Passwords: the list never includes passwords; reveal/copy are per entry, settings page only.
+  const pwList = () => { const why = passwords.unavailableReason(); if (why) return { available: false, reason: why, list: [] }; try { return { available: true, list: passwords.list() }; } catch (err) { return { available: false, reason: err.message, list: [] }; } };
+  ipcMain.handle('settings:passwords', (e) => (fromSettings(e) ? pwList() : null));
+  ipcMain.handle('settings:passwordReveal', (e, id) => (fromSettings(e) ? passwords.get(id)?.password ?? null : null));
+  ipcMain.handle('settings:passwordCopy', (e, id) => { const c = fromSettings(e) && passwords.get(id); if (c) copySecret(c.password, 'Password copied'); return !!c; });
+  ipcMain.handle('settings:passwordDelete', (e, id) => { if (fromSettings(e)) passwords.remove(id); return fromSettings(e) ? pwList() : null; });
+  ipcMain.handle('settings:passwordsImport', async (e) => {
+    if (!fromSettings(e)) return null;
+    const r = await dialog.showOpenDialog(win, { title: 'Import passwords (CSV)', filters: [{ name: 'CSV', extensions: ['csv'] }], properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { ...pwList(), result: null };
+    try { return { ...pwList(), result: passwords.importCsv(fs.readFileSync(r.filePaths[0], 'utf8')), ...pwList() }; } catch (err) { return { ...pwList(), error: err.message }; }
+  });
+  ipcMain.handle('settings:passwordsExport', async (e) => {
+    if (!fromSettings(e)) return null;
+    const r = await dialog.showSaveDialog(win, { title: 'Export passwords', defaultPath: path.join(app.getPath('downloads'), 'Drift passwords.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (r.canceled || !r.filePath) return false;
+    fs.writeFileSync(r.filePath, passwords.exportCsv(), { mode: 0o600 });
+    toast({ type: 'warning', title: 'Passwords exported', description: 'The file isn\'t encrypted: delete it when you\'re done', lock: true });
+    return true;
+  });
+
+  // From web pages (any frame): a login field was focused, or a login form was sent.
+  // The origin always comes from the frame the message came from, never from the page.
+  ipcMain.on('pw:focus', (e) => { if (e.senderFrame && tabOf(e.sender)) offerFill(e.senderFrame); });
+  ipcMain.on('pw:submitted', (e, username, password) => {
+    if (!e.senderFrame || !tabOf(e.sender) || typeof password !== 'string' || password.length > 1000) return;
+    offerSave(e.senderFrame, typeof username === 'string' ? username.slice(0, 200) : '', password);
+  });
 }
 
 // ---------------------------------------------------------------- startup
@@ -1672,6 +2024,7 @@ if (!app.requestSingleInstanceLock()) {
     ses.on('extension-loaded', (_, ext) => toast({ type: 'success', title: 'Extension added', description: ext.name }));
     createWindow();
     loadEngine();
+    if (settings.islandBuddy) setTimeout(() => ensureIsland(), 300); // the buddy is always there
   });
 
   app.on('before-quit', writeState);

@@ -27,6 +27,25 @@
     form svg { position: absolute; left: 18px; top: 17px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .5; }
     .stat { margin-top: 28px; display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13px; opacity: .8; }
     .stat b { color: #f6a35b; font-size: 18px; font-variant-numeric: tabular-nums; }
+
+    /* school: today's classes */
+    .school { margin: 26px auto 0; text-align: left; border-radius: 16px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07); padding: 14px 16px; }
+    .school .top { display: flex; align-items: center; gap: 12px; }
+    .school .day { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 17px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+    .school .now { flex: 1; min-width: 0; }
+    .school .now b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .school .now span { font-size: 13px; opacity: .55; }
+    .school .left { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 20px; }
+    .school .left small { font-size: 12px; font-weight: 500; opacity: .55; margin-left: 2px; }
+    .school .prog { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); margin: 12px 0 4px; overflow: hidden; }
+    .school .prog i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 1s linear; }
+    .school ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+    .school li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 13px; opacity: .55; }
+    .school li.cur { opacity: 1; background: rgba(255,255,255,.06); }
+    .school li.past { opacity: .3; }
+    .school li i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .school li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .school li time { font-variant-numeric: tabular-nums; opacity: .8; }
   </style>
 </head>
 <body>
@@ -37,6 +56,7 @@
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Search privately or enter address">
     </form>
+    <section class="school" id="school" hidden></section>
     <div class="stat" id="stat" hidden>🛡️ <b id="blocked">0</b> ads &amp; trackers blocked so far</div>
   </main>
   <script>
@@ -51,11 +71,52 @@
       const v = document.getElementById('q').value.trim();
       if (v) window.driftNewtab.navigate(v);
     });
+    // School schedule card (Settings > School). Times are minutes after midnight.
+    const hhmm = (m) => { const h = Math.floor(m / 60); return `${(h % 12) || 12}:${String(m % 60).padStart(2, '0')}`; };
+    const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let sch = null;
+    let schAt = 0;
+    function renderSchool(st) {
+      if (st !== undefined) { sch = st; schAt = Date.now(); }
+      const box = document.getElementById('school');
+      if (!sch) { box.hidden = true; return; }
+      box.hidden = false;
+      const nowMin = (() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; })();
+      const left = Math.max(0, sch.seconds - (Date.now() - schAt) / 1000);
+      const mins = Math.ceil(left / 60);
+      const leftTxt = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}<small>min</small>`;
+      let title = '';
+      let sub = '';
+      let showLeft = false;
+      if (sch.state === 'in') { title = sch.current.name; sub = sch.next ? `Next: ${sch.next.name}` : 'Last class'; showLeft = true; }
+      else if (sch.state === 'between') { title = `${sch.next.name} next`; sub = 'Passing time'; showLeft = true; }
+      else if (sch.state === 'before') { title = `${sch.next.name} first`; sub = `School starts at ${hhmm(sch.next.start)}`; showLeft = true; }
+      else {
+        const nd = sch.nextDate ? new Date(`${sch.nextDate}T00:00`) : null;
+        title = sch.state === 'after' ? 'School\'s out' : 'No school today';
+        sub = nd ? `Next: ${nd.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}${sch.nextLabel ? ` · ${sch.nextLabel} day` : ''}` : '';
+      }
+      const label = sch.dayLabel || (sch.state === 'off' || sch.state === 'after' ? (sch.nextLabel || '–') : '–');
+      const pct = sch.state === 'in' ? Math.min(100, ((nowMin - sch.current.start) / (sch.current.end - sch.current.start)) * 100) : 0;
+      const list = (sch.periods || []).map((p) => {
+        const cls = sch.current && p.start === sch.current.start ? 'cur' : p.end <= nowMin ? 'past' : '';
+        return `<li class="${cls}"><i style="background:${esc(p.color || 'rgba(255,255,255,.3)')}"></i><span>${esc(p.name)}</span><time>${hhmm(p.start)}–${hhmm(p.end)}</time></li>`;
+      }).join('');
+      box.innerHTML = `<div class="top"><div class="day" title="${esc(sch.school)}">${esc(label)}</div>`
+        + `<div class="now"><b>${esc(title)}</b><span>${esc(sub)}</span></div>`
+        + (showLeft ? `<div class="left">${leftTxt}</div>` : '') + '</div>'
+        + (sch.state === 'in' ? `<div class="prog"><i style="width:${pct}%"></i></div>` : '')
+        + (list ? `<ol>${list}</ol>` : '');
+    }
+    setInterval(() => renderSchool(), 10000);
+    setInterval(() => window.driftNewtab?.school().then((st) => renderSchool(st)), 60000);
+
     window.driftNewtab?.info().then((i) => {
       if (!i) return;
       document.getElementById('q').placeholder = `Search with ${i.search} or enter address`;
       if (i.bg) document.documentElement.style.setProperty('--bg', i.bg);
       if (i.ws?.color) document.documentElement.style.setProperty('--accent', i.ws.color);
+      renderSchool(i.school);
       if (i.totalBlocked) {
         document.getElementById('blocked').textContent = i.totalBlocked.toLocaleString();
         document.getElementById('stat').hidden = false;

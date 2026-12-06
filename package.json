@@ -50,6 +50,7 @@
       "icon": "build/icon.ico",
       "target": [
         "nsis",
+        "portable",
         "zip"
       ]
     },
@@ -60,6 +61,9 @@
       "shortcutName": "Drift",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Drift-${version}-portable.exe"
     }
   }
 }
