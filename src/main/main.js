@@ -6,6 +6,7 @@ const {
 } = require('electron');
 const school = require('./school');
 const passwords = require('./passwords');
+const updater = require('./updater');
 const importer = require('./importer');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -1842,6 +1843,9 @@ function setupIpc() {
     version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome,
   });
   ipcMain.handle('settings:get', (e) => (fromSettings(e) ? settingsInfo() : null));
+  ipcMain.handle('settings:update', (e) => (fromSettings(e) ? updater.state : null));
+  ipcMain.handle('settings:updateCheck', (e) => { if (fromSettings(e)) updater.check(); return fromSettings(e) ? updater.state : null; });
+  ipcMain.handle('settings:updateInstall', (e) => (fromSettings(e) ? updater.install() : false));
   ipcMain.handle('settings:set', (e, k, v) => (fromSettings(e) ? setSetting(k, v) : false));
   ipcMain.handle('settings:ws', (e, a) => {
     if (!fromSettings(e) || !a) return null;
@@ -2026,6 +2030,13 @@ if (!app.requestSingleInstanceLock()) {
     ses.on('extension-loaded', (_, ext) => toast({ type: 'success', title: 'Extension added', description: ext.name }));
     createWindow();
     loadEngine();
+    // Updates: tell the user once a new version is downloaded and ready.
+    let announced = null;
+    updater.init((st) => {
+      if (st.status !== 'ready' || announced === st.version) return;
+      announced = st.version;
+      toast({ type: 'success', title: `Drift ${st.version} is ready ✨`, description: 'It installs the next time you close Drift, or restart now.', duration: 15000, button: { title: 'Restart', onClick: () => updater.install() } });
+    });
     if (settings.islandBuddy) setTimeout(() => ensureIsland(), 300); // the buddy is always there
   });
 

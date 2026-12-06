@@ -16,8 +16,11 @@ A private, Zen/Arc-style web browser built on Chromium (Electron).
 
 Get the latest build from [Releases](https://github.com/agsid/drift-browser/releases/latest):
 
-- **Windows**: `Drift-<version>-win.zip`. Unzip it and run `Drift.exe`.
-- **Linux**: `Drift-<version>.AppImage`. Run `chmod +x Drift-*.AppImage`, then open it.
+- **Windows**: [`Drift-Setup.exe`](https://github.com/agsid/drift-browser/releases/latest/download/Drift-Setup.exe). Run it: Drift installs for your user (no admin needed) and opens.
+- **Linux**: [`Drift.AppImage`](https://github.com/agsid/drift-browser/releases/latest/download/Drift.AppImage). Run `chmod +x Drift.AppImage`, then open it.
+
+Drift updates itself after that: it checks for new releases, downloads them in the background
+and installs them the next time it's closed (Settings › About shows the status).
 
 ## Run from source
 
@@ -30,9 +33,10 @@ npm start
 
 | Command | Output |
 | --- | --- |
-| `npm run install:linux` | Builds and installs for the current user (`~/.local/share/drift`, app menu entry, `drift` command) |
-| `npm run dist:linux` | `dist/linux-unpacked/` |
-| `npm run dist:win` | `dist/Drift-<version>-win.zip` (portable) and `dist/Drift Setup <version>.exe` (installer; needs Wine when built on Linux) |
+| `npm run install:linux` | Builds the AppImage and installs it for the current user (`~/.local/share/drift/Drift.AppImage`, app menu entry, `drift` command) |
+| `npm run dist:linux` | `dist/Drift.AppImage` |
+| `npm run dist:win` | `dist/Drift-Setup.exe` (needs Wine when built on Linux; releases are built on GitHub instead) |
+| `npm run release` | Bumps the patch version, tags it and pushes: GitHub Actions builds Windows + Linux and publishes the release, and installed copies update to it |
 
 ## Layout
 

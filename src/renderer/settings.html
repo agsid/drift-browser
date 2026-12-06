@@ -408,6 +408,12 @@
     <section id="about">
       <h2>About Drift</h2>
       <p class="sub" id="version"></p>
+      <div class="card">
+        <div class="row">
+          <div class="label"><b>Updates</b><small id="updNote">Drift updates itself: new versions download in the background and install the next time you close it.</small></div>
+          <button class="btn" id="updBtn">Check now</button>
+        </div>
+      </div>
     </section>
   </div></main>
 
@@ -754,7 +760,35 @@
       }
     }
 
-    async function refresh() { I = await api.get(); if (I) { render(); renderSchool(); renderPasswords(); } }
+    async function refresh() { I = await api.get(); if (I) { render(); renderSchool(); renderPasswords(); renderUpdate(); } }
+
+    // Updates (About)
+    let updPoll = 0;
+    async function renderUpdate(st) {
+      st = st || await api.update();
+      if (!st) return;
+      const note = $('#updNote');
+      const btn = $('#updBtn');
+      const when = st.checked ? ` · checked ${new Date(st.checked).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+      btn.hidden = false; btn.disabled = false; btn.textContent = 'Check now';
+      if (st.status === 'unsupported') {
+        note.textContent = 'This copy can\'t update itself (portable or developer build). Install Drift from the download page to get automatic updates.';
+        btn.hidden = true;
+      } else if (st.status === 'checking') { note.textContent = 'Checking for updates…'; btn.disabled = true; }
+      else if (st.status === 'downloading') { note.textContent = `Downloading Drift ${st.version}… ${st.progress}%`; btn.disabled = true; }
+      else if (st.status === 'ready') { note.textContent = `Drift ${st.version} is ready. It installs the next time you close Drift.`; btn.textContent = 'Restart now'; }
+      else if (st.status === 'latest') note.textContent = `You have the latest version${when}.`;
+      else if (st.status === 'error') note.textContent = `Couldn't check for updates: ${st.error}`;
+      else note.textContent = 'Drift updates itself: new versions download in the background and install the next time you close it.';
+      clearTimeout(updPoll);
+      if (['checking', 'downloading'].includes(st.status)) updPoll = setTimeout(() => renderUpdate(), 1000);
+    }
+    $('#updBtn').onclick = async () => {
+      const st = await api.update();
+      if (st?.status === 'ready') return api.updateInstall();
+      renderUpdate(await api.updateCheck());
+      setTimeout(() => renderUpdate(), 400);
+    };
     renderImport();
     refresh();
     // pick up changes made from the sidebar (e.g. workspace color, Ctrl+B)
