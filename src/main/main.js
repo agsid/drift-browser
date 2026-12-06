@@ -113,7 +113,7 @@ let settings = {
   // view
   sidebarWidth: 264, sidebarRight: false, gap: 8, radius: 10,
   collapsedStyle: 'icons', hoverExpand: true, showWinControls: true,
-  closeButton: 'hover', newTabPosition: 'end',
+  closeButton: 'hover', newTabPosition: 'end', newTabOpens: 'popup',
   // privacy
   blockAds: true, blockCookies: true, stripParams: true, gpc: true,
   // performance / dev
@@ -129,7 +129,7 @@ const SCHEMA = {
   search: (v) => !!SEARCH[v], sidebar: isBool, bg: isColor, darkMode: isBool, forceDark: isBool,
   sidebarWidth: intIn(200, 420), sidebarRight: isBool, gap: intIn(0, 24), radius: intIn(0, 24),
   collapsedStyle: oneOf('icons', 'hidden'), hoverExpand: isBool, showWinControls: isBool,
-  closeButton: oneOf('hover', 'always'), newTabPosition: oneOf('end', 'next'),
+  closeButton: oneOf('hover', 'always'), newTabPosition: oneOf('end', 'next'), newTabOpens: oneOf('popup', 'page'),
   blockAds: isBool, blockCookies: isBool, stripParams: isBool, gpc: isBool,
   unloadAfter: oneOf(0, 10, 30, 60, 120), devRing: isBool, suggestions: isBool, islandMedia: isBool,
   school: isBool, schoolSource: oneOf('app', 'wilton'), schoolIsland: isBool, passwordsOffer: isBool,
@@ -1029,43 +1029,73 @@ let bookmarks = [];
 try { bookmarks = JSON.parse(fs.readFileSync(BOOKMARKS_FILE, 'utf8')); } catch { /* none yet */ }
 function saveBookmarks() { try { fs.writeFileSync(BOOKMARKS_FILE, JSON.stringify(bookmarks)); } catch { /* ignore */ } }
 
+// ---------------------------------------------------------------- changelog
+// The entry for this version from CHANGELOG.md (shipped with the app): [text, ...].
+function whatsNew(version = app.getVersion()) {
+  try {
+    const md = fs.readFileSync(path.join(app.getAppPath(), 'CHANGELOG.md'), 'utf8');
+    const start = md.indexOf(`\n## ${version}`);
+    if (start < 0) return [];
+    const end = md.indexOf('\n## ', start + 4);
+    const items = [];
+    for (const line of md.slice(start, end < 0 ? undefined : end).split('\n').slice(2)) {
+      if (line.startsWith('- ')) items.push(line.slice(2).trim());
+      else if (/^\s+\S/.test(line) && items.length) items[items.length - 1] += ` ${line.trim()}`;
+    }
+    return items.map((x) => x.replace(/`/g, ''));
+  } catch { return []; }
+}
+
 // ---------------------------------------------------------------- import from other browsers
+// Each part is imported on its own, so a locked history file doesn't stop the bookmarks.
 function importFrom(id, what) {
   const p = importer.detect().find((x) => x.id === id);
-  if (!p) throw new Error('That browser profile wasn\'t found.');
-  const res = { history: 0, bookmarks: 0, essentials: 0 };
+  if (!p) throw new Error('That browser profile wasn\'t found. Reopen Settings and try again.');
+  const res = { history: 0, bookmarks: 0, essentials: 0, errors: [] };
+  const why = (part, e) => {
+    dlog(`[import] ${p.browser} ${part} failed`, e?.cause || e);
+    const locked = e?.message === 'locked' || /EBUSY|EPERM|EACCES|locked|busy/i.test(String(e?.cause?.message || e?.message));
+    res.errors.push(locked ? `${part}: ${p.browser} is using it. Close ${p.browser} completely and try again.` : `${part}: ${e?.message || e}`);
+  };
+  dlog('[import] start', { browser: p.browser, kind: p.kind, what });
   if (what.history) {
-    const have = new Map(history.map((h) => [h.url, h]));
-    for (const h of importer.history(p)) {
-      const cur = have.get(h.url);
-      if (cur) { if (h.time > cur.time) cur.time = h.time; continue; }
-      const e = { url: h.url, title: h.title, favicon: null, time: h.time };
-      history.push(e); have.set(h.url, e); res.history++;
-    }
-    history.sort((a, b) => b.time - a.time);
-    if (history.length > 5000) history.length = 5000;
-    saveHistory();
+    try {
+      const have = new Map(history.map((h) => [h.url, h]));
+      for (const h of importer.history(p)) {
+        if (!Number.isFinite(h.time)) continue;
+        const cur = have.get(h.url);
+        if (cur) { if (h.time > cur.time) cur.time = h.time; continue; }
+        const e = { url: h.url, title: h.title, favicon: null, time: h.time };
+        history.push(e); have.set(h.url, e); res.history++;
+      }
+      history.sort((a, b) => b.time - a.time);
+      if (history.length > 5000) history.length = 5000;
+      saveHistory();
+    } catch (e) { why('History', e); }
   }
   if (what.bookmarks) {
-    const have = new Set(bookmarks.map((b) => b.url));
-    const bm = importer.bookmarks(p);
-    for (const b of bm) {
-      if (have.has(b.url)) continue;
-      have.add(b.url);
-      bookmarks.push({ url: b.url, title: b.title, folder: b.folder || '', from: p.browser });
-      res.bookmarks++;
-    }
-    saveBookmarks();
-    // The old bookmarks bar becomes Essentials (pinned, loaded when clicked).
-    const pinned = new Set([...tabs.values()].filter((t) => t.pinned).map((t) => t.url));
-    for (const b of bm.filter((x) => x.bar).slice(0, 24)) {
-      if (pinned.has(b.url)) continue;
-      pinned.add(b.url);
-      createTab({ url: b.url, title: b.title, pinned: true, activate: false, lazy: true });
-      res.essentials++;
-    }
-    push(); save();
+    try {
+      const have = new Set(bookmarks.map((b) => b.url));
+      const bm = importer.bookmarks(p);
+      for (const b of bm) {
+        if (have.has(b.url)) continue;
+        have.add(b.url);
+        bookmarks.push({ url: b.url, title: b.title, folder: b.folder || '', from: p.browser });
+        res.bookmarks++;
+      }
+      saveBookmarks();
+      // The old bookmarks bar becomes Essentials (pinned, loaded when clicked).
+      const pinned = new Set([...tabs.values()].filter((t) => t.pinned).map((t) => t.url));
+      for (const b of bm.filter((x) => x.bar).slice(0, 24)) {
+        if (pinned.has(b.url)) continue;
+        pinned.add(b.url);
+        createTab({ url: b.url, title: b.title, pinned: true, activate: false, lazy: true });
+        res.essentials++;
+      }
+      push(); save();
+    } catch (e) { why('Bookmarks', e); }
   }
+  dlog('[import] done', { history: res.history, bookmarks: res.bookmarks, essentials: res.essentials, errors: res.errors.length });
   return res;
 }
 
@@ -1644,6 +1674,11 @@ function nextIndex() {
   return a && !a.pinned && a.wsId === activeWs ? order.indexOf(activeId) + 1 : undefined;
 }
 
+// Ctrl+T and the + button: the search popup or a plain new tab page, as the user picked.
+function openNew() {
+  if (settings.newTabOpens === 'page') return newTab();
+  if (paletteOpen()) closePalette(); else openPalette();
+}
 function newTab() {
   createTab({ index: settings.newTabPosition === 'next' ? nextIndex() : undefined });
   setTimeout(() => ui.webContents.send('focus-url'), 30);
@@ -1657,7 +1692,7 @@ function handleKey(input) {
   const a = input.alt;
   const k = input.key.toLowerCase();
   const wc = activeWc();
-  if (c && !s && k === 't') { if (paletteOpen()) closePalette(); else openPalette(); return true; }
+  if (c && !s && k === 't') { openNew(); return true; }
   if (c && s && k === 't') { const r = closedTabs.pop(); if (r) createTab({ url: r.url, wsId: r.wsId, pinned: r.pinned }); return true; }
   if (c && k === 'w') { closeTab(activeId); return true; }
   if ((c && k === 'l') || (a && k === 'd') || k === 'f6') { ui.webContents.focus(); ui.webContents.send('focus-url'); return true; }
@@ -1704,7 +1739,7 @@ function setupIpc() {
     const wc = activeWc();
     if (url && wc) { wc.loadURL(url).catch(() => {}); wc.focus(); }
   });
-  on('newTab', () => openPalette());
+  on('newTab', () => openNew());
   on('activate', (id) => activate(id));
   on('close', (id) => closeTab(id));
   on('back', () => activeWc()?.navigationHistory.goBack());
@@ -1841,6 +1876,7 @@ function setupIpc() {
     searchEngines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])),
     shieldsOff: [...shieldsOff], engineReady: !!engine,
     version: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome,
+    whatsNew: whatsNew(),
   });
   ipcMain.handle('settings:get', (e) => (fromSettings(e) ? settingsInfo() : null));
   ipcMain.handle('settings:update', (e) => (fromSettings(e) ? updater.state : null));
@@ -1873,7 +1909,7 @@ function setupIpc() {
   });
   ipcMain.on('settings:openWebStore', (e) => { if (fromSettings(e)) createTab({ url: 'https://chromewebstore.google.com/category/extensions' }); });
   ipcMain.handle('settings:clearHistory', (e) => { if (!fromSettings(e)) return false; history = []; saveHistory(); toast({ type: 'success', title: 'History cleared' }); return true; });
-  ipcMain.on('settings:toast', (e, t) => { if (fromSettings(e) && t && typeof t.title === 'string') toast({ type: ['success', 'info', 'warning', 'error'].includes(t.type) ? t.type : 'success', title: t.title.slice(0, 80) }); });
+  ipcMain.on('settings:toast', (e, t) => { if (fromSettings(e) && t && typeof t.title === 'string') toast({ type: ['success', 'info', 'warning', 'error'].includes(t.type) ? t.type : 'success', title: t.title.slice(0, 120), description: typeof t.description === 'string' && t.description ? t.description.slice(0, 200) : undefined }); });
   ipcMain.handle('settings:clearData', async (e) => {
     if (!fromSettings(e)) return false;
     await session.defaultSession.clearCache();
@@ -2030,6 +2066,13 @@ if (!app.requestSingleInstanceLock()) {
     ses.on('extension-loaded', (_, ext) => toast({ type: 'success', title: 'Extension added', description: ext.name }));
     createWindow();
     loadEngine();
+    // Just updated: say so once, with what's new.
+    const ver = app.getVersion();
+    if (settings.lastVersion && settings.lastVersion !== ver) {
+      const news = whatsNew(ver);
+      setTimeout(() => toast({ type: 'success', title: `Drift updated to ${ver} 🎉`, description: news[0] || 'See what\'s new in Settings.', duration: 12000, button: { title: 'What\'s new', onClick: () => createTab({ url: 'drift://settings/#about' }) } }), 3500);
+    }
+    if (settings.lastVersion !== ver) { settings.lastVersion = ver; save(); }
     // Updates: tell the user once a new version is downloaded and ready.
     let announced = null;
     updater.init((st) => {

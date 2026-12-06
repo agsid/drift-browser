@@ -7,6 +7,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const url = require('url');
 
 const HOME = os.homedir();
 const LOCAL = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
@@ -103,16 +104,38 @@ function detect() {
   return out;
 }
 
-// Open a copy of a (possibly locked) SQLite database, read-only.
+// Open a (possibly locked) SQLite database read-only. The browser may be running and
+// holding it: first try a copy (with its journal files); if the copy is refused (Windows
+// locks the files of a running Chromium browser), open it in place in SQLite's "immutable"
+// mode, which reads without taking any locks.
 function withDb(file, fn) {
   const { DatabaseSync } = require('node:sqlite');
   const tmp = path.join(os.tmpdir(), `drift-import-${process.pid}-${Date.now()}.sqlite`);
-  fs.copyFileSync(file, tmp);
-  for (const ext of ['-wal', '-shm']) if (exists(file + ext)) fs.copyFileSync(file + ext, tmp + ext);
-  const db = new DatabaseSync(tmp);
-  try { return fn(db); } finally {
-    db.close();
-    for (const f of [tmp, `${tmp}-wal`, `${tmp}-shm`]) fs.rmSync(f, { force: true });
+  const extras = ['-wal', '-shm', '-journal'];
+  let db = null;
+  try {
+    fs.copyFileSync(file, tmp);
+    for (const ext of extras) if (exists(file + ext)) fs.copyFileSync(file + ext, tmp + ext);
+    db = new DatabaseSync(tmp);
+    db.prepare('SELECT 1 FROM sqlite_master LIMIT 1').get();
+  } catch {
+    try { db?.close(); } catch { /* not open */ }
+    db = null;
+  }
+  try {
+    if (!db) {
+      try {
+        db = new DatabaseSync(`${url.pathToFileURL(file).href}?immutable=1`, { readOnly: true });
+      } catch (e) {
+        const err = new Error('locked');
+        err.cause = e;
+        throw err;
+      }
+    }
+    return fn(db);
+  } finally {
+    try { db?.close(); } catch { /* already closed */ }
+    for (const f of [tmp, ...extras.map((x) => tmp + x)]) fs.rmSync(f, { force: true });
   }
 }
 

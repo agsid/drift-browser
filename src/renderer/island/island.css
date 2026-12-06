@@ -236,3 +236,16 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .chip:active { transform: scale(.9); transition-duration: .08s; }
 .chip.on { background: rgba(252, 211, 77, .18); color: #fcd34d; }
 .hfoot { font-size: 11px; color: var(--dim); padding-left: 2px; }
+
+/* ---- the buddy's soft gradient: faded in over the black for the buddy and its card
+   (gradients can't animate, so it's a layer whose opacity does) ---- */
+.island::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(167, 139, 250, .30), transparent 55%),
+    radial-gradient(120% 160% at 100% 100%, rgba(244, 114, 182, .22), transparent 60%),
+    linear-gradient(135deg, #1b1630, #13111c 55%, #22142a);
+  transition: opacity .5s ease;
+}
+.island.buddy::before, .island.talk::before, .island.home::before { opacity: 1; }
+.island.home .hline, .island.home .chip, .island.home .snap { background-color: rgba(255, 255, 255, .08); }

@@ -1,6 +1,6 @@
 {
   "name": "drift-browser",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Zen-style privacy browser with built-in ad and tracker blocking",
   "main": "src/main/main.js",
   "scripts": {
@@ -37,7 +37,8 @@
       "src/**/*",
       "!src/renderer/island/*.jsx",
       "!src/renderer/island/island.css",
-      "package.json"
+      "package.json",
+      "CHANGELOG.md"
     ],
     "directories": {
       "output": "dist",
